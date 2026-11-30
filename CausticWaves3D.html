@@ -49,6 +49,10 @@
   [hidden]{display:none!important}
   #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;background:#0b2410}
   .panel{max-height:92vh;overflow-y:auto}
+  .tabs{display:flex;gap:6px;border-bottom:1px solid #2f5a45;margin:8px 0 4px}
+  .tab{margin:0;padding:7px 18px;font-size:15px;background:transparent;color:#cfe3d6;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}
+  .tab.active{background:#1d3a2e;color:#b7ff4a;border-color:#2f5a45}
+  .panelButtons{margin-top:6px;border-top:1px solid #2f5a45}
   input[type=text]{font:inherit;background:#12301f;color:#eef7ee;border:1px solid #3c6b55;border-radius:6px;padding:5px 8px;width:150px}
   button.small{font-size:14px;padding:6px 14px;margin:6px 6px 0 0}
   button.ghost{background:#1d3a2e;color:#eef7ee;border:1px solid #3c6b55}
@@ -76,14 +80,15 @@
 
 <div class="panel" id="startPanel">
   <h1>Ula'tek · Caustic Waves</h1>
-  <p>One Mythic cast, alone or with friends (see Multiplayer). You start 5 yards in front of Ula'tek. After a 5 s countdown you get 6 s to position, then she lifts a wing.</p>
-  <h2>Controls</h2>
-  <ul>
-    <li><kbd>W</kbd> <kbd>S</kbd> run / backpedal, <kbd>Q</kbd> <kbd>E</kbd> strafe, <kbd>A</kbd> <kbd>D</kbd> turn or strafe (below), arrow keys turn</li>
-    <li>Hold right mouse: steer (A/D strafe) · hold left mouse: look around · both: run forward</li>
-    <li><kbd>Space</kbd> jump · mouse wheel zoom · <kbd>Num Lock</kbd> autorun · <kbd>Enter</kbd> replay</li>
-    <li><kbd>1</kbd> <kbd>2</kbd> class spells (or click the action bar)</li>
-  </ul>
+  <div class="tabs">
+    <button class="tab active" data-tab="tabGame">Game</button>
+    <button class="tab" data-tab="tabControls">Controls</button>
+  </div>
+
+  <div class="tabPage" id="tabGame">
+  <p>One Mythic cast, alone or with friends. You start 5 yards in front of Ula'tek. After a 5 s countdown you get 6 s to position, then she lifts a wing.</p>
+  <h2>Your role</h2>
+  <div><b>Class:</b> <label><input type="radio" name="cls" value="none"> None</label><label><input type="radio" name="cls" value="mage"> Mage (Blink)</label><label><input type="radio" name="cls" value="warlock"> Warlock (Demonic Circle)</label><label><input type="radio" name="cls" value="druid"> Druid (Tiger Dash)</label></div>
   <h2>Variation</h2>
   <div><b>Tentacle:</b> <label><input type="radio" name="vReal" value="rand"> Random</label><label><input type="radio" name="vReal" value="W"> Left</label><label><input type="radio" name="vReal" value="E"> Right</label></div>
   <div style="margin-top:8px"><b>First wing:</b> <label><input type="radio" name="vWing" value="rand"> Random</label><label><input type="radio" name="vWing" value="E"> Left</label><label><input type="radio" name="vWing" value="W"> Right</label></div>
@@ -97,17 +102,30 @@
     <button class="small ghost" id="joinBtn">Join</button>
   </div>
   <button class="small ghost" id="leaveBtn" hidden>Leave room</button>
-  <div style="margin-top:8px"><b>Hit message:</b> <input type="text" id="hitMsg" maxlength="40" placeholder="XY egy noob!" style="width:220px"> <span style="font-size:13px;color:#8fb39f">XY = name of who got hit</span></div>
+  <div style="margin-top:8px"><label><input type="checkbox" id="showShout"> <b>Show hit messages</b> (a callout in the middle of the screen when someone gets hit)</label></div>
   <div id="mpStatus">Play alone, or host a room and send the code to your friends.</div>
-  <h2>Settings</h2>
-  <div><b>Class:</b> <label><input type="radio" name="cls" value="none"> None</label><label><input type="radio" name="cls" value="mage"> Mage (Blink)</label><label><input type="radio" name="cls" value="warlock"> Warlock (Demonic Circle)</label><label><input type="radio" name="cls" value="druid"> Druid (Tiger Dash)</label></div>
-  <div style="margin-top:8px"><b>A / D:</b> <label><input type="radio" name="ad" id="adTurn"> Turn</label><label><input type="radio" name="ad" id="adStrafe"> Strafe</label></div>
+  </div>
+
+  <div class="tabPage" id="tabControls" hidden>
+  <h2>Keys</h2>
+  <ul>
+    <li><kbd>W</kbd> <kbd>S</kbd> run / backpedal, <kbd>Q</kbd> <kbd>E</kbd> strafe, <kbd>A</kbd> <kbd>D</kbd> turn or strafe (below), arrow keys turn</li>
+    <li>Hold right mouse: steer (A/D strafe) · hold left mouse: look around · both: run forward</li>
+    <li><kbd>Space</kbd> jump · mouse wheel zoom · <kbd>Num Lock</kbd> autorun · <kbd>Enter</kbd> replay</li>
+    <li><kbd>1</kbd> <kbd>2</kbd> class spells (or click the action bar)</li>
+  </ul>
+  <h2>Movement &amp; camera</h2>
+  <div><b>A / D:</b> <label><input type="radio" name="ad" id="adTurn"> Turn</label><label><input type="radio" name="ad" id="adStrafe"> Strafe</label></div>
   <div style="margin-top:8px"><b>Mouse sensitivity:</b> <input type="range" id="sens" min="1" max="10" step="0.5"></div>
   <div style="margin-top:8px"><b>Camera distance:</b> <input type="range" id="camDist" min="3" max="35" step="1"> <span id="camDistVal"></span> yd</div>
   <div style="margin-top:8px"><label><input type="checkbox" id="camFollow"> <b>Camera follows the character</b> (turns with you and swings back behind you when you move)</label></div>
+  </div>
+
+  <div class="panelButtons">
   <button id="resumeBtn" hidden>Resume</button>
   <button class="readyBtn ghost" hidden>Ready</button>
   <button id="startBtn">Start</button>
+  </div>
 </div>
 
 <div class="panel" id="results" hidden>
@@ -133,7 +151,7 @@
 </script>
 <script>
 // Bump this whenever you publish a change: open games and room members compare it to spot old copies.
-const GAME_VERSION = 'v1';
+const GAME_VERSION = 'v3';
 </script>
 <script>
 // Caustic Waves trainer – fight logic (no rendering). Units: yards and seconds.
@@ -349,6 +367,14 @@ $('adStrafe').checked = settings.adMode === 'strafe';
 $('sens').value = Math.round(settings.sens * 1000);
 for (const el of [$('adTurn'), $('adStrafe')]) el.addEventListener('change', () => { settings.adMode = $('adTurn').checked ? 'turn' : 'strafe'; saveSettings(); });
 $('sens').addEventListener('input', () => { settings.sens = +$('sens').value / 1000; saveSettings(); });
+// start window tabs: Game (default) and Controls
+for (const tab of document.querySelectorAll('.tab')) {
+  tab.addEventListener('click', () => {
+    for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t === tab);
+    for (const p of document.querySelectorAll('.tabPage')) p.hidden = p.id !== tab.dataset.tab;
+    tab.blur();
+  });
+}
 $('camDist').value = settings.camDist; $('camDistVal').textContent = settings.camDist;
 $('camDist').addEventListener('input', () => {
   settings.camDist = +$('camDist').value; $('camDistVal').textContent = settings.camDist;
@@ -1005,8 +1031,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 $('mpName').value = settings.name || '';
 $('mpName').addEventListener('input', () => { settings.name = $('mpName').value.trim(); saveSettings(); });
-$('hitMsg').value = settings.hitMsg || '';
-$('hitMsg').addEventListener('input', () => { settings.hitMsg = $('hitMsg').value; saveSettings(); });
+$('showShout').checked = settings.showShout !== false;
+$('showShout').addEventListener('change', () => { settings.showShout = $('showShout').checked; saveSettings(); });
 
 let peerLib = null;
 function loadPeer() {
@@ -1277,7 +1303,8 @@ checkForUpdate(); setInterval(checkForUpdate, 3 * 60 * 1000);
 /* --- hit callout in the middle of everyone's screen */
 let shoutUntil = 0;
 function shout(name) {
-  const tpl = ((settings.hitMsg || '').trim() || 'XY egy BUZI!').split('{name}').join('XY');
+  if (settings.showShout === false) return;   // player turned hit messages off
+  const tpl = ('XY egy BUZI!').split('{name}').join('XY');
   $('shout').textContent = tpl.includes('XY') ? tpl.split('XY').join(name) : `${name} ${tpl}`;
   $('shout').style.opacity = 1; shoutUntil = performance.now() + 2000;
 }
