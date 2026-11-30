@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caustic Waves Trainer 3D</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b2410;font:15px/1.5 "Segoe UI",Inter,system-ui,sans-serif;color:#eef7ee;user-select:none}
+  #view,#view canvas{position:fixed;inset:0;display:block}
+  #flash{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 140px 40px rgba(170,255,40,.85)}
+  .hud{position:fixed;left:16px;top:14px;background:rgba(0,0,0,.45);border-radius:8px;padding:8px 14px;font-size:16px}
+  .hud b{font-size:22px;color:#b7ff4a}
+  #top{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.45);border-radius:8px;padding:8px 18px;font-size:18px;white-space:nowrap}
+  #top b{color:#b7ff4a}
+  #top:empty{display:none}
+  #settingsBtn{position:fixed;right:16px;top:14px;margin:0;padding:8px 16px;font-size:16px;background:rgba(0,0,0,.45);color:#eef7ee;border:1px solid #3c6b55}
+  #settingsBtn:hover{background:rgba(0,0,0,.65)}
+  #bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:10px}
+  #bar:empty{display:none}
+  .slot{position:relative;width:74px;height:74px;border-radius:10px;background:linear-gradient(#2a3f6e,#141f3a);border:2px solid #6f86c9;cursor:pointer;overflow:hidden;text-align:center}
+  .slot.lock{background:linear-gradient(#3d6e1e,#16330a);border-color:#8fe03a}
+  .slot .nm{position:absolute;left:0;right:0;bottom:4px;font-size:11px;line-height:1.15;color:#fff;text-shadow:0 1px 3px #000;padding:0 3px}
+  .slot .ky{position:absolute;left:5px;top:2px;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000}
+  .slot .cd{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-weight:700;background:rgba(0,0,0,.6);color:#fff}
+  .slot.druid{background:linear-gradient(#8a5a1c,#3a2408);border-color:#ffb347}
+  .slot.active{box-shadow:0 0 14px 4px #ffd35a;border-color:#fff3b0}
+  .slot .buff{position:absolute;right:5px;top:2px;font-size:13px;font-weight:700;color:#ffe680;text-shadow:0 1px 3px #000}
+  .slot.off{filter:grayscale(.8) brightness(.6)}
+  #cast{position:fixed;left:50%;top:62px;transform:translateX(-50%);width:300px;height:24px;background:rgba(0,0,0,.6);border:1px solid #c9a94a;border-radius:4px;overflow:hidden}
+  #cast .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#e8c24a,#a8801c)}
+  #cast .txt{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 8px;font-size:14px;font-weight:600;text-shadow:0 1px 2px #000}
+  #shout{position:fixed;left:0;right:0;top:45%;text-align:center;font-size:44px;font-weight:800;color:#ffdf4a;text-shadow:0 3px 10px #000,0 0 18px #c0392b;pointer-events:none;opacity:0;transition:opacity .3s}
+  #updateBar{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#9be22b;color:#0b2410;font-weight:700;border-radius:8px;padding:8px 16px;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;z-index:5}
+  #version{position:fixed;right:10px;bottom:6px;font-size:11px;color:rgba(238,247,238,.45);pointer-events:none}
+  #err{position:fixed;left:0;right:0;top:20%;text-align:center;font-size:22px;font-weight:600;color:#ff5a4a;text-shadow:0 2px 6px #000;pointer-events:none}
+  #center{position:fixed;left:0;right:0;top:28%;text-align:center;font-size:64px;font-weight:700;text-shadow:0 3px 12px #000;pointer-events:none}
+  .panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);background:rgba(8,26,20,.94);border:1px solid #2f5a45;border-radius:14px;padding:22px 26px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .panel h1{margin:0 0 6px;font-size:26px}
+  .panel h2{margin:16px 0 6px;font-size:16px;color:#b7ff4a}
+  .panel p,.panel li{color:#cfe3d6}
+  .panel ul{margin:4px 0;padding-left:20px}
+  kbd{background:#1d3a2e;border:1px solid #3c6b55;border-radius:4px;padding:0 5px;font-size:13px}
+  button{font:inherit;font-weight:700;font-size:17px;background:#9be22b;color:#0b2410;border:0;border-radius:8px;padding:11px 26px;cursor:pointer;margin-top:14px}
+  button:focus-visible{outline:3px solid #fff}
+  label{margin-right:16px;cursor:pointer}
+  input[type=range]{width:200px;vertical-align:middle;accent-color:#9be22b}
+  .row{display:flex;gap:30px;justify-content:center;margin:12px 0}
+  .big{font-size:34px;font-weight:700;color:#b7ff4a}
+  [hidden]{display:none!important}
+  #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;background:#0b2410}
+  .panel{max-height:92vh;overflow-y:auto}
+  input[type=text]{font:inherit;background:#12301f;color:#eef7ee;border:1px solid #3c6b55;border-radius:6px;padding:5px 8px;width:150px}
+  button.small{font-size:14px;padding:6px 14px;margin:6px 6px 0 0}
+  button.ghost{background:#1d3a2e;color:#eef7ee;border:1px solid #3c6b55}
+  button:disabled{opacity:.5;cursor:default}
+  #mpStatus{margin-top:8px;color:#cfe3d6;font-size:14px}
+  #mpStatus b{color:#b7ff4a;letter-spacing:2px}
+  #group{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}
+  #group th,#group td{padding:4px 8px;border-bottom:1px solid #2f5a45;text-align:left}
+  #group th{color:#b7ff4a;font-weight:600}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="flash"></div>
+<div class="hud">Hits <b id="hits">0</b> &nbsp; <span id="clock"></span> <span id="roomHud"></span></div>
+<div id="top"></div>
+<button id="settingsBtn" title="Open the start window">⚙ Settings</button>
+<div id="cast" hidden><div class="fill"></div><div class="txt"><span class="nm"></span><span class="tm"></span></div></div>
+<div id="err"></div>
+<div id="bar"></div>
+<div id="center"></div>
+<div id="shout"></div>
+<div id="updateBar" hidden>A new version is available. Click to reload.</div>
+<div id="version"></div>
+
+<div class="panel" id="startPanel">
+  <h1>Ula'tek · Caustic Waves</h1>
+  <p>One Mythic cast, alone or with friends (see Multiplayer). You start 5 yards in front of Ula'tek. After a 5 s countdown you get 6 s to position, then she lifts a wing.</p>
+  <h2>Controls</h2>
+  <ul>
+    <li><kbd>W</kbd> <kbd>S</kbd> run / backpedal, <kbd>Q</kbd> <kbd>E</kbd> strafe, <kbd>A</kbd> <kbd>D</kbd> turn or strafe (below), arrow keys turn</li>
+    <li>Hold right mouse: steer (A/D strafe) · hold left mouse: look around · both: run forward</li>
+    <li><kbd>Space</kbd> jump · mouse wheel zoom · <kbd>Num Lock</kbd> autorun · <kbd>Enter</kbd> replay</li>
+    <li><kbd>1</kbd> <kbd>2</kbd> class spells (or click the action bar)</li>
+  </ul>
+  <h2>Variation</h2>
+  <div><b>Tentacle:</b> <label><input type="radio" name="vReal" value="rand"> Random</label><label><input type="radio" name="vReal" value="W"> Left</label><label><input type="radio" name="vReal" value="E"> Right</label></div>
+  <div style="margin-top:8px"><b>First wing:</b> <label><input type="radio" name="vWing" value="rand"> Random</label><label><input type="radio" name="vWing" value="E"> Left</label><label><input type="radio" name="vWing" value="W"> Right</label></div>
+  <div style="margin-top:8px"><label><input type="checkbox" id="egg"> <b>Egg player</b> (green circle under your feet; touching another egg player's circle is a hit)</label></div>
+  <div style="margin-top:8px"><b>Your soak:</b> <label><input type="radio" name="soak" value="near"> Closer to the boss</label><label><input type="radio" name="soak" value="far"> Farther from the boss</label></div>
+  <h2>Multiplayer</h2>
+  <div><b>Your name:</b> <input type="text" id="mpName" maxlength="16" placeholder="Player"></div>
+  <div id="mpButtons">
+    <button class="small" id="hostBtn">Host room</button>
+    <input type="text" id="joinCode" maxlength="5" placeholder="Room code" style="width:110px;text-transform:uppercase">
+    <button class="small ghost" id="joinBtn">Join</button>
+  </div>
+  <button class="small ghost" id="leaveBtn" hidden>Leave room</button>
+  <div style="margin-top:8px"><b>Hit message:</b> <input type="text" id="hitMsg" maxlength="40" placeholder="XY egy noob!" style="width:220px"> <span style="font-size:13px;color:#8fb39f">XY = name of who got hit</span></div>
+  <div id="mpStatus">Play alone, or host a room and send the code to your friends.</div>
+  <h2>Settings</h2>
+  <div><b>Class:</b> <label><input type="radio" name="cls" value="none"> None</label><label><input type="radio" name="cls" value="mage"> Mage (Blink)</label><label><input type="radio" name="cls" value="warlock"> Warlock (Demonic Circle)</label><label><input type="radio" name="cls" value="druid"> Druid (Tiger Dash)</label></div>
+  <div style="margin-top:8px"><b>A / D:</b> <label><input type="radio" name="ad" id="adTurn"> Turn</label><label><input type="radio" name="ad" id="adStrafe"> Strafe</label></div>
+  <div style="margin-top:8px"><b>Mouse sensitivity:</b> <input type="range" id="sens" min="1" max="10" step="0.5"></div>
+  <div style="margin-top:8px"><b>Camera distance:</b> <input type="range" id="camDist" min="3" max="35" step="1"> <span id="camDistVal"></span> yd</div>
+  <div style="margin-top:8px"><label><input type="checkbox" id="camFollow"> <b>Camera follows the character</b> (turns with you and swings back behind you when you move)</label></div>
+  <button id="resumeBtn" hidden>Resume</button>
+  <button class="readyBtn ghost" hidden>Ready</button>
+  <button id="startBtn">Start</button>
+</div>
+
+<div class="panel" id="results" hidden>
+  <h1>Result</h1>
+  <div class="row">
+    <div>Hits taken<div class="big" id="rHits">0</div></div>
+    <div>Died in venom<div class="big" id="rDeath">No</div></div>
+    <div>In your soak<div class="big" id="rSoak">–</div></div>
+  </div>
+  <p id="rSetup" style="text-align:center"></p>
+  <div id="groupWrap" hidden>
+    <h2>Group</h2>
+    <table id="group"><thead><tr><th>Player</th><th>Class</th><th>Hits</th><th>Died</th><th>Soak</th></tr></thead><tbody></tbody></table>
+  </div>
+  <p id="readyList" style="text-align:center" hidden></p>
+  <div style="text-align:center"><button class="readyBtn ghost" hidden>Ready</button> <button id="replayBtn">Replay (Enter)</button></div>
+</div>
+
+<div id="loading">Loading 3D engine…</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script>
+// Bump this whenever you publish a change: open games and room members compare it to spot old copies.
+const GAME_VERSION = 'v1';
+</script>
+<script>
+// Caustic Waves trainer – fight logic (no rendering). Units: yards and seconds.
+// World axes: x = east, z = south (north is -z).
+const CW = (() => {
+  const SIDE = 31.5;
+  const A = SIDE * (1 + Math.SQRT2) / 2;          // apothem: centre to a flat side (~38.0 yd)
+  const RV = A / Math.cos(Math.PI / 8);           // centre to a corner (~41.2 yd)
+
+  const C = {
+    // movement (WoW defaults)
+    runSpeed: 7, backSpeed: 4.5, turnSpeed: Math.PI, playerR: 0.5,
+    jumpV: 7.6, gravity: 19.3,
+    // waves
+    waveSpeed: 2 * A / 7,   // crosses the platform edge to edge (~76 yd) in 7 s (~10.9 yd/s)
+    waveW: 7.8,             // crescent width
+    waveDepth: 4.4,         // crescent thickness at the middle
+    waveBulge: 1.4,         // how far the middle of the crescent leads the tips
+    maxTravel: 100,
+    // boss rows
+    bossZ: -A - 3,
+    // wing bar: rowCount waves from rowInner yd past the centre (opposite side) to rowOuter yd out on the wing's side
+    rowCount: 7, rowAngle: 14 * Math.PI / 180, rowInner: 8, rowOuter: 40, rowStartZ: -A - 4,
+    // tentacles
+    tentDist: A + 5,        // real Gore Rattle: 5 yd off the platform edge
+    ghostDist: A + 10,      // ghost tentacles: 5 yd further out
+    // the platform, as seen from the tentacle, is cut into 6 equal angular slices;
+    // each slice's centre line is one spawn spot, and its wave flies radially out along it
+    spotCount: 7,
+    // soak circles next to the real tentacle
+    soakX: 25.5, soakZ: 11, soakR: 10,
+    spotDist: 3.5,
+    // start
+    startX: 0, startZ: -A + 5,
+  };
+
+  // timeline (seconds after pressing Start)
+  const T = {
+    countdown: 5, move: 8,
+    immunity: 4,         // after the countdown, no hits of any kind for this long (players can stack/collide)
+    wing1: 8, row1: 10,
+    realVolleys: [12, 16],    // real Gore Rattle shots (orbs show orbsLead before each)
+    ghostVolleys: [12, 22, 28],   // ghost tentacle shots, one ghost pair per shot
+    orbsLead: 3,
+    ghostLead: 3,        // ghost tentacles appear this long before their volley
+    ghostLinger: 0.5,    // and vanish this long after firing
+    soakCast: 6,         // Spectral Coils (spell 1299010) has a 6 s cast; the circle shows while it casts
+    soak1Hit: 22,        // soak 1 hits this long after the first wave (row1)
+    soak2Hit: 25,        // soak 2 hits this long after the first wave
+    wing2: 16, row2: 18,
+    positionDelay: 3,    // extra time after the countdown to get into position; shifts every fight event below
+  };
+  // apply the positioning delay to every fight event (soak timings follow row1 automatically)
+  for (const k of ['move', 'wing1', 'row1', 'wing2', 'row2']) T[k] += T.positionDelay;
+  T.realVolleys = T.realVolleys.map(v => v + T.positionDelay);
+  T.ghostVolleys = T.ghostVolleys.map(v => v + T.positionDelay);
+
+  const DIRS = {
+    N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0],
+    NE: [Math.SQRT1_2, -Math.SQRT1_2], NW: [-Math.SQRT1_2, -Math.SQRT1_2],
+    SE: [Math.SQRT1_2, Math.SQRT1_2], SW: [-Math.SQRT1_2, Math.SQRT1_2],
+  };
+  // ghost pairs in firing order, keyed by the real tentacle's side
+  const GHOSTS = {
+    E: [['SW', 'SE'], ['W', 'E'], ['NW', 'S']],
+    W: [['S', 'SE'], ['E', 'SW'], ['N', 'NE']],
+  };
+
+  function inside(x, z) {
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4;
+      if (x * Math.cos(a) + z * Math.sin(a) > A) return false;
+    }
+    return true;
+  }
+
+  function rng(seed) {
+    let s = Math.imul((seed >>> 0) ^ 0x9E3779B9, 0x85EBCA6B) >>> 0;
+    return () => {
+      s = (s + 0x6D2B79F5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function pick3(r) {
+    const idx = Array.from({ length: C.spotCount }, (_, i) => i);   // one entry per slice
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    return idx.slice(0, 3).sort((a, b) => a - b);
+  }
+
+  // tentacle at compass key: base position, its 6 spots and the radial direction of each spot
+  function tentacle(key, dist = C.tentDist) {
+    const u = DIRS[key];
+    const d = [-u[0], -u[1]];                       // facing the platform centre
+    const base = [u[0] * dist, u[1] * dist];
+    // angular extent of the platform from the tentacle's view (signed angle of each corner from d)
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k < 8; k++) {
+      const a = Math.PI / 8 + k * Math.PI / 4;
+      const vx = RV * Math.cos(a) - base[0], vz = RV * Math.sin(a) - base[1];
+      const ang = Math.atan2(d[0] * vz - d[1] * vx, d[0] * vx + d[1] * vz);
+      lo = Math.min(lo, ang); hi = Math.max(hi, ang);
+    }
+    const slice = (hi - lo) / C.spotCount;
+    const angles = Array.from({ length: C.spotCount }, (_, i) => lo + slice * (i + 0.5));
+    const dirs = angles.map(a => {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
+    });
+    const spots = dirs.map(r => [base[0] + r[0] * C.spotDist, base[1] + r[1] * C.spotDist]);
+    return { key, base, dir: d, dirs, spots };
+  }
+
+  function bossRow(side, t0, idPrefix) {
+    // One long slanted bar of rowCount waves that sweeps the wing's half of the platform:
+    // it starts at the boss, from rowInner yd past the centre (opposite side) out to rowOuter yd on the wing's side,
+    // the wing-side end lower (further from the boss) by rowAngle, and the whole bar travels straight south.
+    const sgn = side === 'W' ? -1 : 1;                 // the wing's side (W = -x)
+    const xIn = -sgn * C.rowInner, xOut = sgn * C.rowOuter;
+    const len = Math.abs(xOut - xIn), drop = Math.tan(C.rowAngle) * len;
+    const out = [];
+    for (let i = 0; i < C.rowCount; i++) {
+      const f = (i + 0.5) / C.rowCount;               // wave centres spread evenly along the bar
+      out.push({ id: `${idPrefix}${i}`, src: 'boss', t0, x0: xIn + (xOut - xIn) * f, z0: C.rowStartZ + drop * f, dx: 0, dz: 1 });
+    }
+    return out;
+  }
+
+  // opts.real / opts.wing: 'W' or 'E' to force a variation, anything else = random
+  function build(seed, opts = {}) {
+    const r = rng(seed);
+    const rReal = r() < 0.5 ? 'W' : 'E', rWing = r() < 0.5 ? 'W' : 'E';
+    const realSide = opts.real === 'W' || opts.real === 'E' ? opts.real : rReal;
+    const wing1 = opts.wing === 'W' || opts.wing === 'E' ? opts.wing : rWing;
+    const wing2 = wing1 === 'W' ? 'E' : 'W';
+    const real = tentacle(realSide);
+    const ghostPairs = GHOSTS[realSide].map((pair, v) => pair.map(k => ({
+      ...tentacle(k, C.ghostDist), show: T.ghostVolleys[v] - T.ghostLead, hide: T.ghostVolleys[v] + T.ghostLinger,
+    })));
+
+    const waves = [...bossRow(wing1, T.row1, 'r1-'), ...bossRow(wing2, T.row2, 'r2-')];
+    const orbs = [];
+    T.realVolleys.forEach((tv, v) => {
+      const picks = pick3(r);
+      orbs.push({ t0: tv - T.orbsLead, t1: tv, spots: picks.map(i => real.spots[i]) });
+      picks.forEach(i => waves.push({ id: `v${v}-real-${i}`, src: 'real', t0: tv, x0: real.spots[i][0], z0: real.spots[i][1], dx: real.dirs[i][0], dz: real.dirs[i][1] }));
+    });
+    T.ghostVolleys.forEach((tv, v) => {
+      ghostPairs[v].forEach(g => {
+        pick3(r).forEach(i => waves.push({ id: `g${v}-${g.key}-${i}`, src: 'ghost', t0: tv, x0: g.spots[i][0], z0: g.spots[i][1], dx: g.dirs[i][0], dz: g.dirs[i][1] }));
+      });
+    });
+    const wings = [{ side: wing1, t0: T.wing1, t1: T.row1 + 1 }, { side: wing2, t0: T.wing2, t1: T.row2 + 1 }];
+    // two soak circles beside the real tentacle; numbering as on the raid plan (left: 1 top, right: 2 top)
+    const sx = realSide === 'W' ? -1 : 1;
+    const soaks = [
+      { n: sx < 0 ? 1 : 2, near: true, x: sx * C.soakX, z: -C.soakZ, r: C.soakR },
+      { n: sx < 0 ? 2 : 1, near: false, x: sx * C.soakX, z: C.soakZ, r: C.soakR },
+    ];
+    for (const s of soaks) { s.t1 = T.row1 + (s.n === 1 ? T.soak1Hit : T.soak2Hit); s.t0 = s.t1 - T.soakCast; }
+    const last = Math.max(...waves.map(w => w.t0));
+    const end = Math.max(last + C.maxTravel / C.waveSpeed, ...soaks.map(s => s.t1 + 1.5));
+    return { seed, realSide, wing1, wing2, real, ghosts: ghostPairs.flat(), waves, orbs, wings, soaks, end };
+  }
+
+  function wavePos(w, t) {
+    const s = C.waveSpeed * (t - w.t0);
+    return { s, x: w.x0 + w.dx * s, z: w.z0 + w.dz * s };
+  }
+  function waveAlive(w, t) { const s = C.waveSpeed * (t - w.t0); return s >= 0 && s <= C.maxTravel; }
+
+  // half thickness and forward offset of the crescent at a sideways offset q in [0,1]
+  function crescentAt(q) {
+    const k = 1 - q * q;
+    return { curve: C.waveBulge * k, half: (C.waveDepth / 2) * (0.35 + 0.65 * k) };
+  }
+
+  function hit(w, t, px, pz) {
+    if (!waveAlive(w, t)) return false;
+    const c = wavePos(w, t);
+    const rx = px - c.x, rz = pz - c.z;
+    const along = rx * w.dx + rz * w.dz;
+    const perp = -rx * w.dz + rz * w.dx;
+    const hw = C.waveW / 2;
+    if (Math.abs(perp) > hw + C.playerR) return false;
+    const { curve, half } = crescentAt(Math.min(1, Math.abs(perp) / hw));
+    return Math.abs(along - curve) < half + C.playerR;
+  }
+
+  return { SIDE, A, RV, C, T, DIRS, GHOSTS, inside, build, wavePos, waveAlive, crescentAt, hit, tentacle };
+})();
+window.CW = CW;
+
+</script>
+<script>
+addEventListener('error', e => { if (e.target && e.target.dataset && e.target.dataset.optional) return; const l = document.getElementById('loading'); l.hidden = false; l.textContent = 'Could not start: ' + (e.message || 'loading error') + '. Check your internet connection (the 3D engine loads from jsdelivr.net).'; }, true);
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const { A, RV, C, T, DIRS } = window.CW;
+const CW = window.CW;
+const $ = id => document.getElementById(id);
+
+/* ------------------------------------------------------------ settings */
+const settings = { adMode: 'turn', sens: 0.004, cls: 'none', camDist: 14, camFollow: true, vReal: 'rand', vWing: 'rand', soak: 'near', name: '', egg: true };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('cw3d') || '{}')); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('cw3d', JSON.stringify(settings)); } catch (e) {} };
+$('adTurn').checked = settings.adMode === 'turn';
+$('adStrafe').checked = settings.adMode === 'strafe';
+$('sens').value = Math.round(settings.sens * 1000);
+for (const el of [$('adTurn'), $('adStrafe')]) el.addEventListener('change', () => { settings.adMode = $('adTurn').checked ? 'turn' : 'strafe'; saveSettings(); });
+$('sens').addEventListener('input', () => { settings.sens = +$('sens').value / 1000; saveSettings(); });
+$('camDist').value = settings.camDist; $('camDistVal').textContent = settings.camDist;
+$('camDist').addEventListener('input', () => {
+  settings.camDist = +$('camDist').value; $('camDistVal').textContent = settings.camDist;
+  cam.dist = settings.camDist; saveSettings();
+});
+$('egg').checked = settings.egg;
+$('egg').addEventListener('change', () => { settings.egg = $('egg').checked; saveSettings(); });
+$('camFollow').checked = settings.camFollow;
+$('camFollow').addEventListener('change', () => { settings.camFollow = $('camFollow').checked; saveSettings(); });
+for (const name of ['cls', 'vReal', 'vWing', 'soak']) {
+  for (const el of document.querySelectorAll(`input[name=${name}]`)) {
+    el.checked = el.value === settings[name];
+    el.addEventListener('change', () => { settings[name] = el.value; saveSettings(); });
+  }
+}
+
+/* ------------------------------------------------------------ renderer */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+$('view').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b2410);
+scene.fog = new THREE.Fog(0x0b2410, 70, 230);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+scene.add(new THREE.HemisphereLight(0xd8ffe8, 0x1c3b1c, 1.15));
+const sun = new THREE.DirectionalLight(0xffffff, 1.3);
+sun.position.set(-30, 80, 40); scene.add(sun);
+
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+/* ------------------------------------------------------------ venom */
+const venomTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#44901a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 700; i++) {
+    const x = Math.random() * w, y = Math.random() * h, r = 8 + Math.random() * 40;
+    const grd = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    const c = Math.random() < 0.5 ? '120,200,40' : '30,90,10';
+    grd.addColorStop(0, `rgba(${c},0.35)`); grd.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = grd;
+    // draw the blob and its wrapped copies so the texture tiles seamlessly
+    for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+      g.save(); g.translate(x + ox, y + oy); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.restore();
+    }
+  }
+});
+venomTex.wrapS = venomTex.wrapT = THREE.RepeatWrapping; venomTex.repeat.set(9, 9);
+const venom = new THREE.Mesh(new THREE.PlaneGeometry(700, 700),
+  new THREE.MeshStandardMaterial({ map: venomTex, emissive: 0x2c6a08, emissiveIntensity: 0.55, roughness: 0.35 }));
+venom.rotation.x = -Math.PI / 2; venom.position.y = -0.9; scene.add(venom);
+
+/* ------------------------------------------------------------ platform */
+const octShape = new THREE.Shape();
+for (let k = 0; k < 8; k++) {
+  const a = Math.PI / 8 + k * Math.PI / 4;
+  const x = RV * Math.cos(a), y = RV * Math.sin(a);
+  k ? octShape.lineTo(x, y) : octShape.moveTo(x, y);
+}
+const body = new THREE.Mesh(new THREE.ExtrudeGeometry(octShape, { depth: 3, bevelEnabled: false }),
+  new THREE.MeshStandardMaterial({ color: 0x7fbf8c, emissive: 0x3d6a12, emissiveIntensity: 0.5, roughness: 0.9 }));
+body.rotation.x = -Math.PI / 2; body.position.y = -3; scene.add(body);
+
+const N = 2048, ppy = N / (2 * RV);
+const P = (x, z) => [(x + RV) * ppy, (z + RV) * ppy];
+// Floor art modelled on the Ula'tek platform (top view): light green slab ring, inner border,
+// four blue tiled pools with stone frames, ornate corner pieces, central square with a crystal dragon emblem.
+// Drawn in yards: the context is centred on the platform and scaled by ppy.
+const floorTex = canvasTex(N, N, (g) => {
+  g.translate(N / 2, N / 2); g.scale(ppy, ppy);
+  const oct = ap => {   // octagon path with apothem ap (flat sides facing N/E/S/W)
+    const r = ap / Math.cos(Math.PI / 8); g.beginPath();
+    for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; k ? g.lineTo(r * Math.cos(a), r * Math.sin(a)) : g.moveTo(r * Math.cos(a), r * Math.sin(a)); }
+    g.closePath();
+  };
+  const crect = (cx, cz, w, d, c) => {   // rectangle with chamfered corners
+    const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+    g.beginPath(); g.moveTo(x0 + c, z0); g.lineTo(x1 - c, z0); g.lineTo(x1, z0 + c); g.lineTo(x1, z1 - c);
+    g.lineTo(x1 - c, z1); g.lineTo(x0 + c, z1); g.lineTo(x0, z1 - c); g.lineTo(x0, z0 + c); g.closePath();
+  };
+  const blob = (x, z, r, rgba) => {
+    const grd = g.createRadialGradient(x, z, 0, x, z, r);
+    grd.addColorStop(0, rgba); grd.addColorStop(1, rgba.replace(/[\d.]+\)$/, '0)'));
+    g.fillStyle = grd; g.beginPath(); g.arc(x, z, r, 0, Math.PI * 2); g.fill();
+  };
+  const line2 = (pts, w = 0.13) => {   // engraved line: dark groove with a light edge
+    g.lineJoin = 'round';
+    for (const [col, off] of [['rgba(225,255,232,0.45)', 0.09], ['rgba(35,85,55,0.55)', 0]]) {
+      g.strokeStyle = col; g.lineWidth = w; g.beginPath();
+      pts.forEach(([x, z], i) => (i ? g.lineTo(x + off, z + off) : g.moveTo(x + off, z + off))); g.stroke();
+    }
+  };
+
+  // --- base stone with mottling
+  g.save();
+  oct(A); g.fillStyle = '#8ccc9c'; g.fill(); g.clip();
+  for (let i = 0; i < 500; i++) {
+    const x = (Math.random() * 2 - 1) * A, z = (Math.random() * 2 - 1) * A;
+    blob(x, z, 0.8 + Math.random() * 3.5, Math.random() < 0.5 ? 'rgba(200,245,210,0.10)' : 'rgba(40,100,60,0.08)');
+  }
+
+  // --- outer slab ring: slabs between the rim bevel and the inner border, with cracks
+  const ringIn = 30.6, ringOut = A - 1.7;
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4, nx = Math.cos(a), nz = Math.sin(a), tx = -nz, tz = nx;
+    const P2 = (ap, s) => [nx * ap + tx * s, nz * ap + tz * s];
+    const half = ringOut * Math.tan(Math.PI / 8);
+    const mid = (ringIn + ringOut) / 2 + (Math.random() - 0.5);
+    // a jagged seam along the middle of the ring
+    const seam = []; for (let s = -half; s <= half + 0.01; s += 2.2) seam.push(P2(mid + (Math.random() - 0.5) * 1.2, s));
+    line2(seam);
+    // slab joints across the ring
+    for (let s = -half + 3 + Math.random() * 2; s < half - 2; s += 4 + Math.random() * 3) {
+      const j = (Math.random() - 0.5) * 1.6;
+      line2([P2(ringOut, s + j), P2(mid, s), P2(ringIn, s - j)]);
+    }
+  }
+  // rim bevel
+  oct(A - 0.85); g.strokeStyle = 'rgba(190,245,200,0.55)'; g.lineWidth = 1.7; g.stroke();
+  oct(A - 1.7); g.strokeStyle = 'rgba(40,95,60,0.6)'; g.lineWidth = 0.16; g.stroke();
+  // inner border (raised band around the pools)
+  oct(ringIn + 0.5); g.strokeStyle = '#a6dcb2'; g.lineWidth = 1.0; g.stroke();
+  oct(ringIn); g.strokeStyle = 'rgba(40,95,60,0.65)'; g.lineWidth = 0.15; g.stroke();
+  oct(ringIn + 1.0); g.strokeStyle = 'rgba(40,95,60,0.45)'; g.lineWidth = 0.12; g.stroke();
+
+  // --- diagonal knot ornaments between the pools
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    g.save(); g.translate(sx * 22.2, sz * 22.2); g.rotate(Math.PI / 4);
+    crect(0, 0, 7.5, 7.5, 1.6); g.fillStyle = '#9ed6ac'; g.fill(); g.strokeStyle = 'rgba(40,95,60,0.6)'; g.lineWidth = 0.15; g.stroke();
+    g.strokeStyle = '#c4f0cf'; g.lineWidth = 0.45;
+    crect(0, 0, 6.2, 2.4, 0.8); g.stroke(); crect(0, 0, 2.4, 6.2, 0.8); g.stroke();
+    g.strokeStyle = 'rgba(40,95,60,0.55)'; g.lineWidth = 0.12;
+    crect(0, 0, 6.8, 3.0, 1); g.stroke(); crect(0, 0, 3.0, 6.8, 1); g.stroke();
+    crect(0, 0, 3.6, 3.6, 0.9); g.stroke();
+    g.restore();
+  }
+
+  // --- the four blue pools
+  const pools = [[0, -23.5, 30.8, 11.2], [0, 23.5, 30.8, 11.2], [-23.5, 0, 11.2, 30.8], [23.5, 0, 11.2, 30.8]];
+  for (const [cx, cz, w, d] of pools) {
+    crect(cx, cz, w + 2.6, d + 2.6, 3.6); g.fillStyle = '#a3d9b1'; g.fill();
+    g.strokeStyle = 'rgba(40,95,60,0.6)'; g.lineWidth = 0.15; g.stroke();
+    crect(cx, cz, w + 0.7, d + 0.7, 2.9); g.strokeStyle = '#b07a4c'; g.lineWidth = 0.3; g.stroke();
+    g.save();
+    crect(cx, cz, w, d, 2.6);
+    const lg = g.createLinearGradient(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2);
+    lg.addColorStop(0, '#5f93bb'); lg.addColorStop(1, '#4a7fa8');
+    g.fillStyle = lg; g.fill(); g.clip();
+    // diamond tiles
+    for (const dir of [1, -1]) for (let o = -40; o <= 40; o += 1.5) {
+      g.strokeStyle = 'rgba(30,60,105,0.45)'; g.lineWidth = 0.09;
+      g.beginPath(); g.moveTo(cx + o - 20, cz - dir * 20); g.lineTo(cx + o + 20, cz + dir * 20); g.stroke();
+      g.strokeStyle = 'rgba(160,205,235,0.18)'; g.lineWidth = 0.06;
+      g.beginPath(); g.moveTo(cx + o - 20 + 0.1, cz - dir * 20); g.lineTo(cx + o + 20 + 0.1, cz + dir * 20); g.stroke();
+    }
+    // inner shadow along the frame
+    g.strokeStyle = 'rgba(15,35,60,0.35)'; g.lineWidth = 1.2; crect(cx, cz, w, d, 2.6); g.stroke();
+    g.restore();
+  }
+
+  // --- central square
+  crect(0, 0, 34.5, 34.5, 0); g.fillStyle = '#9bd6aa'; g.fill();
+  g.strokeStyle = 'rgba(40,95,60,0.55)'; g.lineWidth = 0.15; g.stroke();
+  crect(0, 0, 32.5, 32.5, 0); g.strokeStyle = '#c0eecb'; g.lineWidth = 0.9; g.stroke();
+  crect(0, 0, 30.5, 30.5, 0); g.strokeStyle = 'rgba(40,95,60,0.6)'; g.lineWidth = 0.14; g.stroke();
+  crect(0, 0, 29.5, 29.5, 0); g.fillStyle = '#90d0a1'; g.fill();
+  crect(0, 0, 26.5, 26.5, 0); g.strokeStyle = '#b5e8c1'; g.lineWidth = 0.6; g.stroke();
+  crect(0, 0, 25.6, 25.6, 0); g.strokeStyle = 'rgba(40,95,60,0.45)'; g.lineWidth = 0.12; g.stroke();
+  for (let i = 0; i < 10; i++) {   // faint cracks in the centre field
+    const x = (Math.random() * 2 - 1) * 11, z = (Math.random() * 2 - 1) * 11, a = Math.random() * Math.PI;
+    line2([[x, z], [x + Math.cos(a) * 2, z + Math.sin(a) * 2], [x + Math.cos(a + 0.5) * 3.5, z + Math.sin(a + 0.5) * 3.5]], 0.09);
+  }
+
+  // --- four ornate corner pieces of the central square, with glowing green corner marks
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const cx = sx * 12.6, cz = sz * 12.0;
+    g.save(); g.translate(cx, cz); g.scale(sx, sz);   // local space: +x/+z point toward the platform corner
+    g.beginPath(); g.moveTo(-3.6, -3.4); g.lineTo(2.2, -3.4); g.quadraticCurveTo(4.2, -3.4, 4.2, -1.2);
+    g.lineTo(4.2, 4.2); g.lineTo(-1.2, 4.2); g.quadraticCurveTo(-3.6, 4.2, -3.6, 2); g.closePath();
+    g.fillStyle = '#a7dcb3'; g.fill(); g.strokeStyle = 'rgba(40,95,60,0.65)'; g.lineWidth = 0.16; g.stroke();
+    g.clip();
+    // scale/brick pattern
+    g.strokeStyle = 'rgba(40,95,60,0.45)'; g.lineWidth = 0.09;
+    for (let row = -4; row < 5; row += 0.9) for (let col = -4 + ((row * 10) % 2 ? 0.45 : 0); col < 5; col += 0.9) {
+      g.beginPath(); g.arc(col, row, 0.45, 0, Math.PI); g.stroke();
+    }
+    g.restore();
+    // green L mark at the outer corner
+    g.save(); g.translate(cx, cz); g.scale(sx, sz);
+    g.strokeStyle = '#7dff2a'; g.lineWidth = 0.45; g.shadowColor = '#7dff2a'; g.shadowBlur = 18; g.lineCap = 'square';
+    g.beginPath(); g.moveTo(5.3, 3.4); g.lineTo(5.3, 5.3); g.lineTo(3.4, 5.3); g.stroke();
+    g.restore();
+  }
+
+  // --- crystal dragon emblem
+  g.save(); g.translate(0, 0.5);
+  for (let i = -3; i <= 3; i++) {   // crystal crest
+    const a = -Math.PI / 2 + i * 0.3, L = 8.2 - Math.abs(i) * 1.1, bx = Math.cos(a) * 1.5, bz = Math.sin(a) * 1.5 - 1.5;
+    const tx = bx + Math.cos(a) * L, tz = bz + Math.sin(a) * L, px = -Math.sin(a) * 0.6, pz = Math.cos(a) * 0.6;
+    const lg = g.createLinearGradient(bx, bz, tx, tz);
+    lg.addColorStop(0, '#5b9cc8'); lg.addColorStop(1, '#bff0ff');
+    g.beginPath(); g.moveTo(bx + px, bz + pz); g.lineTo(bx + Math.cos(a) * L * 0.55 + px * 1.3, bz + Math.sin(a) * L * 0.55 + pz * 1.3);
+    g.lineTo(tx, tz); g.lineTo(bx + Math.cos(a) * L * 0.55 - px * 1.3, bz + Math.sin(a) * L * 0.55 - pz * 1.3); g.lineTo(bx - px, bz - pz); g.closePath();
+    g.fillStyle = lg; g.fill(); g.strokeStyle = '#2f6a8a'; g.lineWidth = 0.1; g.stroke();
+  }
+  const stone = '#a8dcb6', edge = 'rgba(40,95,60,0.75)';
+  for (const s of [-1, 1]) {   // side spikes / whiskers
+    for (const [ax, az, bx2, bz2, w] of [[2.6, 0.2, 7.2, 1.0, 0.7], [2.4, 2.6, 6.6, 5.4, 0.6], [1.4, 4.6, 2.6, 8.4, 0.5]]) {
+      g.beginPath(); g.moveTo(s * ax, az - w); g.lineTo(s * bx2, bz2); g.lineTo(s * ax, az + w); g.closePath();
+      g.fillStyle = stone; g.fill(); g.strokeStyle = edge; g.lineWidth = 0.1; g.stroke();
+    }
+  }
+  g.beginPath();   // head
+  g.moveTo(0, -2.6); g.lineTo(2.6, -1.4); g.lineTo(3.2, 1.4); g.lineTo(1.4, 4.8); g.lineTo(0, 6.4);
+  g.lineTo(-1.4, 4.8); g.lineTo(-3.2, 1.4); g.lineTo(-2.6, -1.4); g.closePath();
+  g.fillStyle = stone; g.fill(); g.strokeStyle = edge; g.lineWidth = 0.14; g.stroke();
+  line2([[0, -2.2], [0, 5.6]], 0.08);
+  line2([[-1.8, 3.4], [0, 4.4], [1.8, 3.4]], 0.08);
+  g.shadowColor = '#7dff2a'; g.shadowBlur = 16; g.fillStyle = '#86ff35';
+  for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 1.35, 1.2, 0.55, 0.35, s * 0.4, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+
+  // --- soft dark shading like the reference (ambient occlusion blotches)
+  for (const [x, z] of [[-17, 0], [17, 0], [0, -17], [0, 17], [-23, -7], [23, 7], [7, -23], [-7, 23]]) blob(x, z, 6, 'rgba(10,40,30,0.22)');
+  for (const [x, z] of [[-33, 0], [33, 0], [0, -33], [0, 33]]) blob(x, z, 4, 'rgba(10,40,30,0.18)');
+  g.restore();
+
+  // --- glowing rim
+  oct(A); g.strokeStyle = '#d8ff3a'; g.lineWidth = 0.7; g.shadowColor = '#d8ff3a'; g.shadowBlur = 30; g.stroke();
+});
+const floorGeo = new THREE.ShapeGeometry(octShape);
+{
+  const pos = floorGeo.attributes.position, uv = floorGeo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + RV) / (2 * RV), (pos.getY(i) + RV) / (2 * RV));
+}
+const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = 0.01; scene.add(floor);
+
+/* ------------------------------------------------------------ labels */
+function label(text, color = '#ffffff') {
+  const tex = canvasTex(512, 96, (g, w, h) => {
+    g.font = '600 52px Inter, Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(text, w / 2, h / 2);
+    g.fillStyle = color; g.fillText(text, w / 2, h / 2);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  s.scale.set(8, 1.5, 1); s.renderOrder = 10;
+  return s;
+}
+
+/* ------------------------------------------------------------ boss */
+const boss = new THREE.Group(); boss.position.set(0, 0, C.bossZ); scene.add(boss);
+const bossMat = new THREE.MeshStandardMaterial({ color: 0x3a2a5c, roughness: 0.6 });
+const bossBody = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.8, 12, 16), bossMat);
+bossBody.position.y = 5; bossBody.rotation.x = 0.25; boss.add(bossBody);
+const head = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5.5, 8), new THREE.MeshStandardMaterial({ color: 0x4a3670, roughness: 0.5 }));
+head.position.set(0, 11.5, 2.6); head.rotation.x = Math.PI / 2 + 0.35; boss.add(head);
+for (const sx of [-1, 1]) {
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.35), new THREE.MeshBasicMaterial({ color: 0xffd43b }));
+  eye.position.set(sx * 0.9, 12.1, 3.6); boss.add(eye);
+}
+function wingGeo() {
+  const g = new THREE.BufferGeometry();
+  const v = [0, 0, 0, 13, 4, -1, 11, -5, 0, 0, 0, 0, 11, -5, 0, 6, -7, 1];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+  return g;
+}
+const wings = {};
+for (const side of ['W', 'E']) {
+  const sx = side === 'W' ? -1 : 1;
+  const pivot = new THREE.Group(); pivot.position.set(sx * 2.4, 9.5, -0.5); boss.add(pivot);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x24305e, emissive: 0x000000, side: THREE.DoubleSide, roughness: 0.6 });
+  const m = new THREE.Mesh(wingGeo(), mat); m.scale.x = sx; pivot.add(m);
+  wings[side] = { pivot, mat, sx, lift: 0 };
+}
+const bossLabel = label("Ula'tek", '#ffe9a8'); bossLabel.position.set(0, 18, 0); boss.add(bossLabel);
+
+/* ------------------------------------------------------------ tentacles */
+function tentacleMesh(ghost) {
+  const grp = new THREE.Group();
+  const mat = ghost
+    ? new THREE.MeshBasicMaterial({ color: 0x8fe8ff, transparent: true, opacity: 0.32, depthWrite: false })
+    : new THREE.MeshStandardMaterial({ color: 0x5b5a2e, roughness: 0.7, emissive: 0x1d2a05 });
+  let y = -1, x = 0;
+  for (let i = 0; i < 7; i++) {
+    const r0 = 1.8 - i * 0.22, r1 = r0 - 0.22;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, 2.2, 10), mat);
+    x = Math.sin(i * 0.5) * 0.9; seg.position.set(x, y + 1.1, 0); seg.rotation.z = Math.cos(i * 0.5) * 0.2;
+    grp.add(seg); y += 2.0;
+  }
+  return grp;
+}
+const tentacles = [];
+function clearTentacles() { for (const t of tentacles) scene.remove(t); tentacles.length = 0; }
+function placeTentacles(sc) {
+  clearTentacles();
+  const add = (tk, ghost) => {
+    const m = tentacleMesh(ghost); m.position.set(tk.base[0], 0, tk.base[1]);
+    if (!ghost) { const l = label('Gore Rattle', '#e3ffb0'); l.position.set(0, 16, 0); m.add(l); }
+    else { m.userData.win = { show: tk.show, hide: tk.hide }; m.visible = false; }
+    scene.add(m); tentacles.push(m);
+  };
+  add(sc.real, false);
+  for (const g of sc.ghosts) add(g, true);
+}
+
+/* ------------------------------------------------------------ orbs */
+const orbMat = new THREE.MeshBasicMaterial({ color: 0x8dff3a });
+const haloMat = new THREE.MeshBasicMaterial({ color: 0x8dff3a, transparent: true, opacity: 0.25, depthWrite: false });
+const orbs = [0, 1, 2].map(() => {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 12), orbMat));
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), haloMat));
+  g.visible = false; scene.add(g); return g;
+});
+
+/* ------------------------------------------------------------ soak circles */
+const soakMeshes = [0, 1].map(() => {
+  const g = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
+  for (const m of [disc, ring]) { m.rotation.x = -Math.PI / 2; g.add(m); }
+  g.userData.disc = disc; g.userData.ring = ring;
+  g.visible = false; scene.add(g); return g;
+});
+function placeSoaks(sc) {
+  sc.soaks.forEach((s, i) => {
+    const g = soakMeshes[i];
+    const mine = s.near === (sc.soak === 'near');
+    g.userData.disc.material.color.set(mine ? 0xffd84a : 0xffffff);
+    g.userData.ring.material.color.set(mine ? 0xffd84a : 0xffffff);
+    g.position.set(s.x, 0.04, s.z);
+    g.userData.disc.scale.set(s.r, s.r, 1); g.userData.ring.scale.set(s.r, s.r, 1);
+    if (g.userData.label) g.remove(g.userData.label);
+    const l = label(mine ? `${s.n} · YOU` : String(s.n), mine ? '#ffd84a' : '#ffffff'); l.scale.set(6, 1.1, 1); l.position.set(0, 2.5, 0);
+    g.add(l); g.userData.label = l;
+    g.visible = false;
+  });
+}
+function hideSoaks() { for (const g of soakMeshes) g.visible = false; }
+
+/* ------------------------------------------------------------ crescents */
+function crescentGeo() {
+  const hw = C.waveW / 2, n = 24, s = new THREE.Shape();
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const x = -hw + (2 * hw * i) / n; const { curve, half } = CW.crescentAt(Math.abs(x) / hw); pts.push([x, curve + half]); }
+  for (let i = n; i >= 0; i--) { const x = -hw + (2 * hw * i) / n; const { curve, half } = CW.crescentAt(Math.abs(x) / hw); pts.push([x, curve - half]); }
+  pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.25, bevelSegments: 2 });
+  g.rotateX(-Math.PI / 2);   // shape +y -> world -z (forward), extrusion -> up
+  return g;
+}
+const crescentGeometry = crescentGeo();
+const crescentMat = new THREE.MeshStandardMaterial({ color: 0x9be22b, emissive: 0x4f9a06, emissiveIntensity: 0.9, transparent: true, opacity: 0.88, roughness: 0.3 });
+const live = new Map();
+function spawnCrescent(w) {
+  const m = new THREE.Mesh(crescentGeometry, crescentMat);
+  m.rotation.y = Math.atan2(-w.dx, -w.dz);
+  scene.add(m); live.set(w.id, m);
+}
+function clearCrescents() { for (const m of live.values()) scene.remove(m); live.clear(); }
+
+/* ------------------------------------------------------------ player */
+const player = new THREE.Group(); scene.add(player);
+const pMat = new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.6 });
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.9, 6, 12), pMat); torso.position.y = 0.95; player.add(torso);
+const headP = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshStandardMaterial({ color: 0xf1c9a0 })); headP.position.y = 2.0; player.add(headP);
+const nose = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0xffffff })); nose.rotation.x = -Math.PI / 2; nose.position.set(0, 1.3, -0.55); player.add(nose);
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; scene.add(shadow);
+// green circle around the character's feet (1.5 yd radius, 3 yd across)
+const FEET_R = 1.5;
+let soakedEgg = false;                              // set when a soak hits you; removes your egg circle until the next run
+const eggNow = () => !!settings.egg && !soakedEgg;
+const feetRing = new THREE.Mesh(new THREE.RingGeometry(FEET_R - 0.1, FEET_R, 64),
+  new THREE.MeshBasicMaterial({ color: 0x4dff4d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+feetRing.rotation.x = -Math.PI / 2; scene.add(feetRing);
+
+/* ------------------------------------------------------------ input */
+const keys = new Set();
+let lmb = false, rmb = false, autorun = false, wheel = 0;
+const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'NumLock'];
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (MOVE_KEYS.includes(e.code)) e.preventDefault();
+  if (e.code === 'NumLock' && !e.repeat) autorun = !autorun;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') autorun = false;
+  if (e.code === 'Enter' && state === 'results') start();
+  if (!e.repeat && state === 'running') { const sp = spells().find(s => s.key === e.code); if (sp) { e.preventDefault(); cast(sp); } }
+  keys.add(e.code);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => { keys.clear(); lmb = rmb = false; });
+const cv = renderer.domElement;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => {
+  if (e.button === 0) lmb = true; if (e.button === 2) rmb = true;
+  if (!document.pointerLockElement) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {} }
+});
+addEventListener('mouseup', e => {
+  if (e.button === 0) lmb = false; if (e.button === 2) rmb = false;
+  if (!lmb && !rmb && document.pointerLockElement) document.exitPointerLock();
+});
+let mdx = 0, mdy = 0;
+addEventListener('mousemove', e => { if (lmb || rmb) { mdx += e.movementX || 0; mdy += e.movementY || 0; } });
+cv.addEventListener('wheel', e => { e.preventDefault(); wheel += Math.sign(e.deltaY); }, { passive: false });
+
+/* ------------------------------------------------------------ state */
+const me = { x: C.startX, z: C.startZ, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, dead: false, sink: 0 };
+const cam = { offset: 0, pitch: 0.38, dist: settings.camDist };
+let state = 'idle', sc = null, t0 = 0, hits = 0, hitSet = new Set(), flash = 0, diedAt = null;
+
+// in a room, players spawn side by side in a line in front of the boss (roster order, host first)
+const SPAWN_GAP = 3.5;   // wider than the 3 yd feet circle, so the circles don't touch
+function spawnX() {
+  if (!inRoom() || MP.roster.length < 2) return C.startX;
+  const i = Math.max(0, MP.roster.findIndex(p => p.id === MP.myId)), n = MP.roster.length;
+  const gap = Math.min(SPAWN_GAP, 36 / (n - 1));   // squeeze big groups so the line stays on the platform
+  return C.startX + (i - (n - 1) / 2) * gap;
+}
+function resetPlayer() {
+  Object.assign(me, { x: spawnX(), z: C.startZ, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, dead: false, sink: 0 });
+  cam.offset = 0; cam.pitch = 0.38; cam.dist = settings.camDist;
+}
+// Start button / Enter / Replay. In a room only the host starts, and everyone gets the same seed.
+function start() {
+  if (inRoom() && !MP.isHost) return;
+  const seed = (Math.random() * 2 ** 32) >>> 0, opts = { real: settings.vReal, wing: settings.vWing };
+  if (inRoom()) send({ t: 'start', seed, opts });
+  startRun(seed, opts);
+}
+function startRun(seed, opts) {
+  sc = CW.build(seed, opts);
+  sc.cls = settings.cls;
+  MP.results.clear(); clearRemoteCircles();
+  for (const r of remotes.values()) r.touching = false;
+  soakedEgg = false;
+  clearReady();
+  sc.soak = settings.soak;
+  resetPlayer(); clearCrescents(); placeTentacles(sc); placeSoaks(sc);
+  hits = 0; hitSet = new Set(); diedAt = null; autorun = false;
+  t0 = performance.now(); state = 'running';
+  resetSpells();
+  $('resumeBtn').hidden = true; $('startBtn').textContent = 'Start'; $('startBtn').blur();
+  $('startPanel').hidden = true; $('results').hidden = true;
+  updateRoster();
+}
+$('startBtn').addEventListener('click', start);
+$('replayBtn').addEventListener('click', start);
+
+/* ------------------------------------------------------------ class spells */
+const SP = {
+  blinkDist: 20, blinkCD: 15,          // Mage: Blink
+  circleCD: 0,                         // Warlock: Demonic Circle: Summon
+  teleCD: 30, teleRange: 40,           // Warlock: Demonic Circle: Teleport
+  // Druid: Tiger Dash (spell 252216): +200% run speed, reduced by 20% every 0.5 s, lasts 5 s, 45 s cooldown
+  dashCD: 45, dashDur: 5, dashBonus: 2.0, dashTick: 0.5, dashStep: 0.2,
+};
+// current Tiger Dash speed multiplier at fight time t (1 = no bonus)
+function dashMult(t) {
+  const left = buffLeft('dash', t);
+  if (left <= 0) return 1;
+  const elapsed = SP.dashDur - left;
+  return 1 + Math.max(0, SP.dashBonus - SP.dashStep * Math.floor(elapsed / SP.dashTick));
+}
+
+// short-lived visual effects (expanding, fading spheres)
+const fx = [];
+function puff(x, y, z, color, size = 1) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false }));
+  m.position.set(x, y + 1, z); scene.add(m); fx.push({ m, age: 0, size });
+}
+function updateFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.age += dt;
+    const k = f.age / 0.45;
+    f.m.scale.setScalar(f.size * (0.6 + k * 1.6) / (f.size > 1 ? 2.2 : 1)); f.m.material.opacity = 0.7 * (1 - k);
+    if (k >= 1) { scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); fx.splice(i, 1); }
+  }
+}
+
+// Demonic Circle on the floor
+const circleMesh = new THREE.Group();
+{
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.6, 48),
+    new THREE.MeshBasicMaterial({ color: 0x7dff2a, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48),
+    new THREE.MeshBasicMaterial({ color: 0x3fbf10, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+  const rune = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.82, 5),
+    new THREE.MeshBasicMaterial({ color: 0xb6ff6a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  for (const m of [ring, disc, rune]) { m.rotation.x = -Math.PI / 2; circleMesh.add(m); }
+  circleMesh.userData.rune = rune;
+  circleMesh.position.y = 0.05; circleMesh.visible = false; scene.add(circleMesh);
+}
+let circle = null;   // {x, z} when placed
+
+const spellState = { ready: {}, buff: {} };   // ready: spell id -> fight time off cooldown; buff: id -> fight time it ends
+const buffLeft = (id, t) => Math.max(0, (spellState.buff[id] || 0) - t);
+const fightTime = () => (state === 'running' ? (performance.now() - t0) / 1000 : 0);
+const canAct = () => state === 'running' && fightTime() >= T.countdown && !me.dead;
+let errMsg = '', errUntil = 0;
+function error(msg) { errMsg = msg; errUntil = performance.now() + 1500; }
+
+const SPELLS = {
+  none: [],
+  mage: [
+    { id: 'blink', key: 'Digit1', label: '1', name: 'Blink', cd: SP.blinkCD, cls: '',
+      cast() {
+        const fx_ = -Math.sin(me.yaw), fz_ = -Math.cos(me.yaw);
+        mpPuff(me.x, me.y, me.z, 0x8fb8ff);
+        me.x += fx_ * SP.blinkDist; me.z += fz_ * SP.blinkDist;
+        mpPuff(me.x, me.y, me.z, 0x8fb8ff);
+        return true;
+      } },
+  ],
+  warlock: [
+    { id: 'circle', key: 'Digit1', label: '1', name: 'Demonic Circle', cd: SP.circleCD, cls: 'lock',
+      cast() {
+        circle = { x: me.x, z: me.z };
+        circleMesh.position.set(me.x, 0.05, me.z); circleMesh.visible = true;
+        if (inRoom()) send({ t: 'fx', kind: 'circle', x: me.x, z: me.z });
+        return true;
+      } },
+    { id: 'tele', key: 'Digit2', label: '2', name: 'Teleport', cd: SP.teleCD, cls: 'lock',
+      usable: () => circle && Math.hypot(me.x - circle.x, me.z - circle.z) <= SP.teleRange,
+      cast() {
+        if (!circle) { error('You have no Demonic Circle active'); return false; }
+        if (Math.hypot(me.x - circle.x, me.z - circle.z) > SP.teleRange) { error('Out of range'); return false; }
+        mpPuff(me.x, me.y, me.z, 0x7dff2a);
+        me.x = circle.x; me.z = circle.z; me.y = 0; me.vy = 0; me.vx = me.vz = 0;
+        mpPuff(me.x, me.y, me.z, 0x7dff2a);
+        return true;
+      } },
+  ],
+  druid: [
+    { id: 'dash', key: 'Digit1', label: '1', name: 'Tiger Dash', cd: SP.dashCD, cls: 'druid',
+      cast() {
+        spellState.buff.dash = fightTime() + SP.dashDur;
+        mpPuff(me.x, me.y, me.z, 0xffb347);
+        return true;
+      } },
+  ],
+};
+const spells = () => SPELLS[state === 'idle' ? 'none' : sc.cls] || [];
+
+function cast(sp) {
+  if (!canAct()) return;
+  const t = fightTime();
+  const ready = spellState.ready[sp.id] || 0;
+  if (t < ready) { error('Spell is not ready yet'); return; }
+  if (sp.cast()) spellState.ready[sp.id] = t + sp.cd;
+}
+
+function buildBar() {
+  const bar = $('bar'); bar.innerHTML = '';
+  for (const sp of spells()) {
+    const el = document.createElement('div');
+    el.className = 'slot ' + sp.cls;
+    el.innerHTML = `<span class="ky">${sp.label}</span><span class="buff"></span><span class="nm">${sp.name}</span><span class="cd" hidden></span>`;
+    el.addEventListener('mousedown', e => { e.preventDefault(); cast(sp); });
+    sp.el = el; bar.appendChild(el);
+  }
+}
+function updateBar(t) {
+  for (const sp of spells()) {
+    if (!sp.el) continue;
+    const left = state === 'running' || state === 'paused' ? (spellState.ready[sp.id] || 0) - t : 0;
+    const cd = sp.el.querySelector('.cd');
+    cd.hidden = !(left > 0);
+    if (left > 0) cd.textContent = left >= 1 ? Math.ceil(left) : left.toFixed(1);
+    sp.el.classList.toggle('off', !!sp.usable && !sp.usable());
+    const b = state === 'running' || state === 'paused' ? buffLeft(sp.id, t) : 0;
+    sp.el.classList.toggle('active', b > 0);
+    sp.el.querySelector('.buff').textContent = b > 0 ? (sp.id === 'dash' ? '+' + Math.round((dashMult(t) - 1) * 100) + '%' : Math.ceil(b) + 's') : '';
+  }
+}
+// Settings button: pause a running fight and open the start window (Resume continues it)
+let pausedAt = 0;
+function openSettings() {
+  $('settingsBtn').blur();
+  if (state === 'paused') return;
+  if (state === 'running') {
+    if (inRoom()) send({ t: 'pause' });
+    pauseLocal();
+    return;
+  }
+  backToStart();
+}
+function pauseLocal() {
+  if (state !== 'running') return;
+  {
+    state = 'paused'; pausedAt = performance.now();
+    keys.clear(); lmb = rmb = false;
+    $('resumeBtn').hidden = false; $('startBtn').textContent = 'New run';
+    $('startPanel').hidden = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    updateRoster();
+  }
+}
+function backToStart() {
+  // from the results screen: back to a clean start window
+  state = 'idle';
+  clearCrescents(); clearTentacles(); hideSoaks(); orbs.forEach(o => (o.visible = false));
+  for (const s of ['W', 'E']) { wings[s].lift = 0; wings[s].pivot.rotation.z = wings[s].sx * -0.35; wings[s].mat.emissive.setRGB(0, 0, 0); }
+  resetPlayer(); resetSpells(); autorun = false; hits = 0;
+  $('results').hidden = true; $('startPanel').hidden = false;
+  $('clock').textContent = '';
+  if (document.pointerLockElement) document.exitPointerLock();
+  updateRoster();
+}
+function resume() {
+  if (state !== 'paused') return;
+  if (inRoom()) send({ t: 'resume' });
+  resumeLocal();
+}
+function resumeLocal() {
+  if (state !== 'paused') return;
+  t0 += performance.now() - pausedAt;   // shift the timeline so the fight continues where it stopped
+  state = 'running';
+  $('startPanel').hidden = true; $('resumeBtn').hidden = true; $('startBtn').textContent = 'Start';
+  $('resumeBtn').blur();
+  updateRoster();
+}
+$('settingsBtn').addEventListener('click', openSettings);
+$('resumeBtn').addEventListener('click', resume);
+
+function resetSpells() {
+  spellState.ready = {}; spellState.buff = {}; circle = null; circleMesh.visible = false;
+  buildBar();
+}
+
+/* ------------------------------------------------------------ multiplayer
+   Peer-to-peer with PeerJS. The host owns the room; everyone else connects to the host,
+   and the host relays each player's messages to the others (star topology).
+   The fight itself is deterministic from the seed, so only positions, spell effects,
+   start/pause/resume and results are sent. */
+const MP = { peer: null, isHost: false, code: '', myId: '', conns: new Map(), hostConn: null, roster: [], results: new Map() };
+const ROOM_PREFIX = 'cw-ulatek-trainer-';
+const inRoom = () => !!MP.peer && (MP.isHost ? !!MP.myId : !!(MP.hostConn && MP.hostConn.open));
+const myName = () => ($('mpName').value.trim() || 'Player').slice(0, 16);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+$('mpName').value = settings.name || '';
+$('mpName').addEventListener('input', () => { settings.name = $('mpName').value.trim(); saveSettings(); });
+$('hitMsg').value = settings.hitMsg || '';
+$('hitMsg').addEventListener('input', () => { settings.hitMsg = $('hitMsg').value; saveSettings(); });
+
+let peerLib = null;
+function loadPeer() {
+  if (window.Peer) return Promise.resolve();
+  if (!peerLib) peerLib = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.dataset.optional = '1';
+    s.onload = () => res(); s.onerror = () => { peerLib = null; rej(new Error('load')); };
+    document.head.appendChild(s);
+  });
+  return peerLib;
+}
+function setStatus(html) { $('mpStatus').innerHTML = html; }
+
+async function hostRoom() {
+  leaveRoom(true);
+  setStatus('Creating room…');
+  try { await loadPeer(); } catch (e) { setStatus('Could not load the multiplayer library. Check your internet connection.'); return; }
+  const code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+  const peer = new Peer(ROOM_PREFIX + code);
+  Object.assign(MP, { peer, isHost: true, code });
+  peer.on('open', id => { MP.myId = id; MP.roster = [{ id, name: myName() }]; updateRoster(); });
+  peer.on('connection', conn => {
+    conn.on('open', () => MP.conns.set(conn.peer, conn));
+    conn.on('data', d => hostReceive(conn, d));
+    conn.on('close', () => dropPeer(conn.peer));
+    conn.on('error', () => dropPeer(conn.peer));
+  });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') { leaveRoom(true); hostRoom(); return; }   // code taken: try another
+    setStatus('Connection error: ' + esc(e.type));
+  });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch (err) {} });
+}
+async function joinRoom() {
+  const code = $('joinCode').value.trim().toUpperCase();
+  if (!code) { setStatus('Type the room code your friend gave you.'); return; }
+  leaveRoom(true);
+  setStatus('Connecting…');
+  try { await loadPeer(); } catch (e) { setStatus('Could not load the multiplayer library. Check your internet connection.'); return; }
+  const peer = new Peer();
+  Object.assign(MP, { peer, isHost: false, code });
+  peer.on('open', id => {
+    MP.myId = id;
+    // JSON serialization: PeerJS's default binary format is unreliable in Safari
+    const conn = peer.connect(ROOM_PREFIX + code, { reliable: true, serialization: 'json' });
+    const timer = setTimeout(() => {
+      if (MP.hostConn) return;
+      leaveRoom(true);
+      setStatus('Could not connect to the room. Check the code, make sure the host has the latest version of the game, and try again. ' +
+        'Strict networks (work, school, some mobile hotspots) can block the direct connection.');
+    }, 15000);
+    conn.on('open', () => { clearTimeout(timer); MP.hostConn = conn; conn.send({ t: 'hello', name: myName(), version: GAME_VERSION }); updateRoster(); });
+    conn.on('error', e => { clearTimeout(timer); setStatus('Connection error: ' + esc(e && e.type || e)); });
+    conn.on('data', d => clientReceive(d));
+    conn.on('close', () => { leaveRoom(true); setStatus('The host closed the room.'); });
+  });
+  peer.on('error', e => {
+    setStatus(e.type === 'peer-unavailable' ? `Room <b>${esc(code)}</b> was not found. Check the code.` : 'Connection error: ' + esc(e.type));
+    if (e.type === 'peer-unavailable') leaveRoom(true);
+  });
+}
+function leaveRoom(keepStatus) {
+  const p = MP.peer;
+  Object.assign(MP, { peer: null, isHost: false, code: '', myId: '', hostConn: null, roster: [] });
+  MP.conns.clear(); MP.results.clear();
+  if (p) { try { p.destroy(); } catch (e) {} }
+  for (const id of [...remotes.keys()]) removeRemote(id);
+  if (!keepStatus) setStatus('Play alone, or host a room and send the code to your friends.');
+  updateRoster();
+}
+function dropPeer(id) {
+  if (!MP.conns.has(id) && !MP.roster.some(p => p.id === id)) return;
+  MP.conns.delete(id);
+  MP.roster = MP.roster.filter(p => p.id !== id);
+  removeRemote(id);
+  broadcast({ t: 'roster', players: MP.roster });
+  updateRoster();
+}
+
+// send a message from me to everyone else in the room
+function send(msg) {
+  msg.from = MP.myId;
+  if (MP.isHost) broadcast(msg);
+  else if (MP.hostConn && MP.hostConn.open) MP.hostConn.send(msg);
+}
+function broadcast(msg, except) { for (const [id, c] of MP.conns) if (id !== except && c.open) c.send(msg); }
+
+function hostReceive(conn, d) {
+  if (!d || typeof d !== 'object') return;
+  d.from = conn.peer;   // never trust the sender's own id
+  if (d.t === 'hello') {
+    if (!MP.roster.some(p => p.id === conn.peer)) MP.roster.push({ id: conn.peer, name: String(d.name || 'Player').slice(0, 16), ready: false, version: String(d.version || '?') });
+    if (d.version !== GAME_VERSION) conn.send({ t: 'version', host: GAME_VERSION });   // tell an out-of-date player
+    broadcast({ t: 'roster', players: MP.roster }); updateRoster();
+    return;
+  }
+  if (d.t === 'ready') {   // the host keeps everyone's ready state in the roster
+    const p = MP.roster.find(q => q.id === conn.peer);
+    if (p) { p.ready = !!d.v; broadcast({ t: 'roster', players: MP.roster }); updateRoster(); }
+    return;
+  }
+  if (d.t === 'start' || d.t === 'roster') return;   // only the host starts runs and owns the roster
+  handle(d);
+  broadcast(d, conn.peer);
+}
+function clientReceive(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'roster') { MP.roster = d.players || []; updateRoster(); return; }
+  if (d.t === 'version') {
+    $('updateBar').textContent = `Your game (${GAME_VERSION}) differs from the host's (${d.host}). Click to reload for the latest version.`;
+    $('updateBar').hidden = false; return;
+  }
+  handle(d);
+}
+function handle(d) {
+  if (d.from === MP.myId) return;
+  switch (d.t) {
+    case 'start': startRun(d.seed >>> 0, d.opts || {}); break;
+    case 'pause': pauseLocal(); break;
+    case 'resume': resumeLocal(); break;
+    case 'pos': remotePos(d); break;
+    case 'fx': remoteFx(d); break;
+    case 'result': MP.results.set(d.from, d); showGroup(); break;
+    case 'hit': { const p = MP.roster.find(q => q.id === d.from); shout(p ? p.name : 'Player'); break; }
+  }
+}
+
+function updateRoster() {
+  const room = inRoom();
+  $('mpButtons').hidden = !!MP.peer; $('leaveBtn').hidden = !MP.peer;
+  const readyN = MP.roster.filter(p => p.ready).length, total = MP.roster.length;
+  const names = MP.roster.map(p => `${p.ready ? '✅' : '⏳'} ${esc(p.name)}${p.id === MP.myId ? ' (you)' : ''}` +
+    (p.version && p.version !== GAME_VERSION && p.id !== MP.myId ? ` <span style="color:#ffb347">(version ${esc(p.version)})</span>` : '')).join(', ');
+  if (room) {
+    setStatus(`Room code <b>${esc(MP.code)}</b> · ${MP.isHost ? 'you are the host, send this code to your friends' : 'joined'}<br>Players (${readyN}/${total} ready): ${names}`);
+    $('roomHud').textContent = `· Room ${MP.code} (${total})`;
+  } else $('roomHud').textContent = '';
+  $('readyList').hidden = !room; $('readyList').innerHTML = room ? `Ready ${readyN}/${total}: ${names}` : '';
+  const me_ = MP.roster.find(p => p.id === MP.myId);
+  for (const b of document.querySelectorAll('.readyBtn')) {
+    b.hidden = !room;
+    b.textContent = me_ && me_.ready ? '✅ Ready (click to undo)' : 'Ready';
+  }
+  const wait = room && !MP.isHost;
+  $('startBtn').disabled = wait; $('replayBtn').disabled = wait;
+  const cnt = room && total > 1 ? ` (${readyN}/${total} ready)` : '';
+  if (wait) { $('startBtn').textContent = 'Waiting for the host…'; $('replayBtn').textContent = 'Waiting for the host…'; }
+  else { $('startBtn').textContent = (state === 'paused' ? 'New run' : 'Start') + cnt; $('replayBtn').textContent = 'Replay (Enter)' + cnt; }
+}
+function toggleReady() {
+  if (!inRoom()) return;
+  const me_ = MP.roster.find(p => p.id === MP.myId);
+  const v = !(me_ && me_.ready);
+  if (me_) me_.ready = v;   // show it right away; the host's roster confirms it
+  if (MP.isHost) broadcast({ t: 'roster', players: MP.roster });
+  else send({ t: 'ready', v });
+  updateRoster();
+}
+for (const b of document.querySelectorAll('.readyBtn')) b.addEventListener('click', e => { e.currentTarget.blur(); toggleReady(); });
+// a new run makes everyone not-ready again
+function clearReady() {
+  for (const p of MP.roster) p.ready = false;
+  if (MP.isHost && inRoom()) broadcast({ t: 'roster', players: MP.roster });
+  updateRoster();
+}
+$('hostBtn').addEventListener('click', hostRoom);
+$('joinBtn').addEventListener('click', joinRoom);
+$('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
+$('leaveBtn').addEventListener('click', () => leaveRoom(false));
+addEventListener('beforeunload', () => { if (MP.peer) MP.peer.destroy(); });
+
+// my spell effects are shown to everyone
+function mpPuff(x, y, z, color) {
+  puff(x, y, z, color);
+  if (inRoom()) send({ t: 'fx', kind: 'puff', x, y, z, color });
+}
+
+/* --- other players in the room */
+const remotes = new Map();
+const REMOTE_COLORS = [0x6fa8ff, 0xff8fd0, 0xffd36b, 0xb48cff, 0x6bffd8, 0xff9a6b, 0xcfff6b, 0xff6b8a];
+let colorIdx = 0;
+function remoteFor(id) {
+  let r = remotes.get(id);
+  if (r) return r;
+  const g = new THREE.Group();
+  const col = REMOTE_COLORS[colorIdx++ % REMOTE_COLORS.length];
+  const bodyM = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.9, 6, 12), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
+  bodyM.position.y = 0.95; g.add(bodyM);
+  const headM = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshStandardMaterial({ color: 0xf1c9a0 }));
+  headM.position.y = 2.0; g.add(headM);
+  const noseM = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+  noseM.rotation.x = -Math.PI / 2; noseM.position.set(0, 1.3, -0.55); g.add(noseM);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.5, 48),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; scene.add(ring);
+  scene.add(g);
+  r = { g, ring, col, name: '', lbl: null, cur: null, tgt: { x: 0, y: 0, z: 0, yaw: 0 }, dead: false, circle: null };
+  remotes.set(id, r);
+  return r;
+}
+function removeRemote(id) {
+  const r = remotes.get(id);
+  if (!r) return;
+  scene.remove(r.g); scene.remove(r.ring); if (r.circle) scene.remove(r.circle);
+  remotes.delete(id);
+}
+function remotePos(d) {
+  const r = remoteFor(d.from);
+  const tgt = { x: +d.x || 0, y: +d.y || 0, z: +d.z || 0, yaw: +d.yaw || 0 };
+  if (!r.cur || Math.hypot(tgt.x - r.cur.x, tgt.z - r.cur.z) > 8) r.cur = { ...tgt };   // first update or teleport: snap
+  r.tgt = tgt; r.dead = !!d.dead; r.egg = d.egg !== false;
+}
+function remoteFx(d) {
+  if (d.kind === 'puff') puff(+d.x, +d.y, +d.z, +d.color);
+  if (d.kind === 'circle') {
+    const r = remoteFor(d.from);
+    if (!r.circle) {
+      r.circle = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.6, 48),
+        new THREE.MeshBasicMaterial({ color: 0x7dff2a, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48),
+        new THREE.MeshBasicMaterial({ color: 0x3fbf10, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+      for (const m of [ring, disc]) { m.rotation.x = -Math.PI / 2; r.circle.add(m); }
+      scene.add(r.circle);
+    }
+    r.circle.position.set(+d.x, 0.05, +d.z); r.circle.visible = true;
+  }
+}
+function clearRemoteCircles() { for (const r of remotes.values()) if (r.circle) r.circle.visible = false; }
+function updateRemotes(dt) {
+  const k = Math.min(1, dt * 12);
+  for (const [id, r] of remotes) {
+    const p = MP.roster.find(q => q.id === id);
+    const name = p ? p.name : '';
+    if (name !== r.name) {
+      if (r.lbl) r.g.remove(r.lbl);
+      r.lbl = label(name || '…', '#' + r.col.toString(16).padStart(6, '0')); r.lbl.scale.set(5, 0.95, 1); r.lbl.position.set(0, 3, 0);
+      r.g.add(r.lbl); r.name = name;
+    }
+    if (!r.cur) { r.g.visible = r.ring.visible = false; continue; }
+    r.cur.x += (r.tgt.x - r.cur.x) * k; r.cur.y += (r.tgt.y - r.cur.y) * k; r.cur.z += (r.tgt.z - r.cur.z) * k;
+    let dy = r.tgt.yaw - r.cur.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.cur.yaw += dy * k;
+    r.g.visible = true; r.g.position.set(r.cur.x, r.cur.y, r.cur.z); r.g.rotation.y = r.cur.yaw;
+    r.ring.visible = !r.dead && r.egg; r.ring.position.set(r.cur.x, 0.055, r.cur.z);
+  }
+}
+let lastPosSent = 0;
+function sendPos(now) {
+  if (!inRoom() || now - lastPosSent < 66) return;   // ~15 updates a second
+  lastPosSent = now;
+  send({ t: 'pos', x: +me.x.toFixed(2), y: +(me.y - me.sink).toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(3), dead: me.dead, egg: eggNow() });
+}
+
+/* --- version: show it, and when served from a website, check for a newer upload every 3 minutes */
+$('version').textContent = 'Version ' + GAME_VERSION;
+$('updateBar').addEventListener('click', () => location.reload());
+async function checkForUpdate() {
+  if (!/^https?:$/.test(location.protocol)) return;   // a local file can't be checked
+  try {
+    const txt = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = txt.match(/const GAME_VERSION = '([^']+)'/);
+    if (m && m[1] !== GAME_VERSION) $('updateBar').hidden = false;
+  } catch (e) {}
+}
+checkForUpdate(); setInterval(checkForUpdate, 3 * 60 * 1000);
+
+/* --- hit callout in the middle of everyone's screen */
+let shoutUntil = 0;
+function shout(name) {
+  const tpl = ((settings.hitMsg || '').trim() || 'XY egy BUZI!').split('{name}').join('XY');
+  $('shout').textContent = tpl.includes('XY') ? tpl.split('XY').join(name) : `${name} ${tpl}`;
+  $('shout').style.opacity = 1; shoutUntil = performance.now() + 2000;
+}
+const immune = () => fightTime() < T.countdown + T.immunity;
+function onHit() {
+  if (immune()) return;
+  hits++; flash = 1;
+  shout(myName());
+  if (inRoom()) send({ t: 'hit' });
+}
+setInterval(() => { if (shoutUntil && performance.now() > shoutUntil) { $('shout').style.opacity = 0; shoutUntil = 0; } }, 100);
+
+/* --- group results */
+const soakText = { yes: 'Yes', no: 'No', dead: 'No (dead)' };
+const clsText = { none: '–', mage: 'Mage', warlock: 'Warlock', druid: 'Druid' };
+function showGroup() {
+  const wrap = $('groupWrap');
+  wrap.hidden = !inRoom() || MP.results.size === 0;
+  if (wrap.hidden) return;
+  const rows = MP.roster.map(p => {
+    const r = MP.results.get(p.id);
+    if (!r) return `<tr><td>${esc(p.name)}</td><td colspan="4" style="color:#8fb39f">still playing…</td></tr>`;
+    return `<tr><td>${esc(p.name)}${p.id === MP.myId ? ' (you)' : ''}</td><td>${esc(clsText[r.cls] || '–')}</td><td>${+r.hits || 0}</td>` +
+      `<td>${r.died == null ? 'No' : 'Yes, ' + (+r.died).toFixed(1) + ' s'}</td><td>${esc(soakText[r.soak] || 'No')} · #${+r.soakN || '?'}</td></tr>`;
+  });
+  $('group').querySelector('tbody').innerHTML = rows.join('');
+}
+
+/* ------------------------------------------------------------ loop */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t = state === 'running' ? (now - t0) / 1000 : state === 'paused' ? (pausedAt - t0) / 1000 : 0;
+  if (state === 'paused') {   // everything stands still; just keep drawing
+    mdx = mdy = 0; wheel = 0;
+    updateRemotes(dt);
+    hud(t); renderer.render(scene, camera); requestAnimationFrame(frame); return;
+  }
+  const frozen = state !== 'running' || t < T.countdown;
+
+  // mouse look: right button snaps the character to face where the camera looks, then steers
+  if (rmb && cam.offset !== 0) { me.yaw += cam.offset; cam.offset = 0; }
+  if (rmb) { me.yaw -= mdx * settings.sens; }
+  else if (lmb) { cam.offset -= mdx * settings.sens; }
+  if (lmb || rmb) cam.pitch = Math.max(-0.25, Math.min(1.35, cam.pitch + mdy * settings.sens));
+  mdx = mdy = 0;
+  cam.dist = Math.max(3, Math.min(35, cam.dist + wheel * 1.5)); wheel = 0;
+
+  // movement (WoW style)
+  const k = c => keys.has(c);
+  const adStrafe = settings.adMode === 'strafe' || rmb;
+  let fwd = (k('KeyW') || k('ArrowUp') || (lmb && rmb) || autorun ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
+  let str = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
+  let turn = (k('ArrowLeft') ? 1 : 0) - (k('ArrowRight') ? 1 : 0);
+  if (adStrafe) str += (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0);
+  else turn += (k('KeyA') ? 1 : 0) - (k('KeyD') ? 1 : 0);
+  str = Math.max(-1, Math.min(1, str));
+  if (!me.dead) {
+    const dYaw = turn * C.turnSpeed * dt;
+    me.yaw += dYaw;
+    if (!settings.camFollow) cam.offset -= dYaw;   // camera keeps its world direction while you turn
+  }
+
+  const onGround = me.y <= 0;
+  if (!frozen && !me.dead) {
+    if (onGround) {
+      const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
+      const rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
+      let vx = fwd * fx + str * rx, vz = fwd * fz + str * rz;
+      const len = Math.hypot(vx, vz);
+      const speed = (fwd < 0 ? C.backSpeed : C.runSpeed) * dashMult(t);
+      if (len > 0) { vx = vx / len * speed; vz = vz / len * speed; }
+      me.vx = vx; me.vz = vz;
+      if (k('Space')) me.vy = C.jumpV;
+    }
+    me.x += me.vx * dt; me.z += me.vz * dt;
+  }
+  if (!me.dead && (me.vy > 0 || me.y > 0)) {
+    me.y += me.vy * dt; me.vy -= C.gravity * dt;
+    if (me.y <= 0) { me.y = 0; me.vy = 0; }
+  }
+  if (!frozen && !me.dead && me.y === 0 && !CW.inside(me.x, me.z)) {
+    me.dead = true; diedAt = t;
+  }
+  if (me.dead) me.sink = Math.min(2.2, me.sink + dt * 1.5);
+  const moving = !frozen && !me.dead && (Math.abs(me.vx) + Math.abs(me.vz) > 0.01);
+  if (settings.camFollow && moving && !lmb) cam.offset *= Math.pow(0.02, dt);   // camera swings back behind you
+
+  // fight
+  if (state === 'running') {
+    for (const side of ['W', 'E']) {
+      const wg = sc.wings.find(w => w.side === side);
+      const target = wg && t >= wg.t0 && t < wg.t1 ? 1 : 0;
+      const W = wings[side];
+      W.lift += (target - W.lift) * Math.min(1, dt * 8);
+      W.pivot.rotation.z = W.sx * (-0.35 + W.lift * 1.25);
+      W.mat.emissive.setRGB(0.25 * W.lift, 0.6 * W.lift, 0.05 * W.lift);
+    }
+    for (const m of tentacles) {
+      const win = m.userData.win;
+      if (win) m.visible = t >= win.show && t < win.hide;
+    }
+    sc.soaks.forEach((s, i) => {
+      const g = soakMeshes[i];
+      g.visible = t >= s.t0 && t < s.t1;
+      if (g.visible) {   // pulse faster as the hit gets close
+        const left = s.t1 - t;
+        g.userData.disc.material.opacity = 0.3 + (left < 3 ? 0.25 * (0.5 + 0.5 * Math.sin(now / 70)) : 0);
+      }
+      if (t >= s.t1 && !s.done) {
+        s.done = true;
+        puff(s.x, -1, s.z, 0xffffff, s.r);
+        // caught by a soak: your egg circle is gone for the rest of the run
+        if (!me.dead && Math.hypot(me.x - s.x, me.z - s.z) <= s.r + C.playerR) soakedEgg = true;
+        if (s.near === (sc.soak === 'near')) {
+          sc.soakResult = me.dead ? 'dead' : Math.hypot(me.x - s.x, me.z - s.z) <= s.r + C.playerR ? 'yes' : 'no';
+        }
+      }
+    });
+    const ob = sc.orbs.find(o => t >= o.t0 && t < o.t1);
+    orbs.forEach((o, i) => {
+      o.visible = !!ob;
+      if (ob) o.position.set(ob.spots[i][0], 1.4 + Math.sin(now / 200 + i) * 0.25, ob.spots[i][1]);
+    });
+    for (const w of sc.waves) {
+      const alive = CW.waveAlive(w, t);
+      let m = live.get(w.id);
+      if (alive && !m) { spawnCrescent(w); m = live.get(w.id); }
+      if (!alive && m) { scene.remove(m); live.delete(w.id); continue; }
+      if (!alive) continue;
+      const p = CW.wavePos(w, t);
+      m.position.set(p.x, -0.2, p.z);
+      if (!me.dead && !hitSet.has(w.id) && CW.hit(w, t, me.x, me.z)) { hitSet.add(w.id); onHit(); }
+    }
+    // two players' feet circles touching (closer than 3 yd) counts as a hit (once per contact)
+    // only egg players have a circle, so only two egg players can hit each other
+    if (!frozen && !me.dead) {
+      for (const [id, r] of remotes) {
+        // while immune, contacts are not remembered, so still overlapping when immunity ends = a hit
+        const inside = !immune() && eggNow() && r.egg && !!r.cur && !r.dead && Math.hypot(me.x - r.cur.x, me.z - r.cur.z) < FEET_R * 2;
+        if (inside && !r.touching) onHit();
+        r.touching = inside;
+      }
+    }
+    if (t > sc.end) finish();
+  }
+
+  // draw player and camera
+  player.position.set(me.x, me.y - me.sink, me.z);
+  player.rotation.y = me.yaw;
+  shadow.position.set(me.x, 0.03, me.z); shadow.visible = !me.dead;
+  feetRing.position.set(me.x, 0.06, me.z); feetRing.visible = !me.dead && eggNow();
+  const yaw = me.yaw + cam.offset, cp = Math.cos(cam.pitch), spch = Math.sin(cam.pitch);
+  const tx = me.x, ty = me.y + 1.8 - me.sink * 0.5, tz = me.z;
+  camera.position.set(tx + Math.sin(yaw) * cp * cam.dist, Math.max(0.4, ty + spch * cam.dist), tz + Math.cos(yaw) * cp * cam.dist);
+  camera.lookAt(tx, ty, tz);
+
+  sendPos(now);
+  updateRemotes(dt);
+  updateFx(dt);
+  if (circleMesh.visible) circleMesh.userData.rune.rotation.z = now / 900;
+  venomTex.offset.x = now / 60000; venomTex.offset.y = now / 90000;
+  flash = Math.max(0, flash - dt * 2.5);
+  $('flash').style.opacity = flash;
+  hud(t);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+function hud(t) {
+  $('hits').textContent = hits;
+  let msg = '';
+  if (state === 'running') {
+    if (t < T.countdown) msg = String(Math.ceil(T.countdown - t));
+    else if (t < T.countdown + 1) msg = 'Move!';
+    else if (t < T.countdown + T.immunity) msg = `Immune ${(T.countdown + T.immunity - t).toFixed(1)} s`;
+    if (me.dead) msg = 'You died in the venom';
+    $('clock').textContent = t.toFixed(1) + ' s';
+  }
+  // top banner: real tentacle side, and the side of the first wing once it is lifted
+  let top = '';
+  if (sc && state !== 'idle') {
+    const name = { W: 'Left', E: 'Right' };
+    const wingName = { W: 'Right', E: 'Left' };   // wing is named from the boss's own point of view
+    const first = sc.wings[0];
+    const shown = state === 'results' || t >= first.t0;
+    top = `Tentacle: <b>${name[sc.realSide]}</b> &nbsp;·&nbsp; Wing: <b>${shown ? wingName[first.side] : '–'}</b>`;
+    const mySoak = sc.soaks.find(s => s.near === (sc.soak === 'near'));
+    if (state === 'results' || t >= mySoak.t0) {
+      const left = mySoak.t1 - t;
+      top += ` &nbsp;·&nbsp; Soak: <b>${mySoak.n}</b>` + (state !== 'results' && left > 0 ? ` in ${left.toFixed(1)} s` : '');
+    }
+  }
+  if ($('top').innerHTML !== top) $('top').innerHTML = top;
+
+  // Spectral Coils cast bar (latest active cast)
+  const casting = sc && (state === 'running' || state === 'paused') ? sc.soaks.filter(s => t >= s.t0 && t < s.t1).pop() : null;
+  $('cast').hidden = !casting;
+  if (casting) {
+    const p = (t - casting.t0) / (casting.t1 - casting.t0);
+    $('cast').querySelector('.fill').style.width = (p * 100).toFixed(1) + '%';
+    $('cast').querySelector('.nm').textContent = `Spectral Coils (${casting.n})`;
+    $('cast').querySelector('.tm').textContent = (casting.t1 - t).toFixed(1);
+  }
+  $('center').textContent = msg;
+  const err = performance.now() < errUntil ? errMsg : '';
+  if ($('err').textContent !== err) $('err').textContent = err;
+  updateBar(t);
+}
+
+function finish() {
+  state = 'results';
+  clearCrescents(); orbs.forEach(o => (o.visible = false));
+  for (const s of ['W', 'E']) wings[s].lift = 0;
+  const name = { W: 'left', E: 'right' };
+  $('rHits').textContent = hits;
+  $('rDeath').textContent = diedAt == null ? 'No' : `Yes, at ${diedAt.toFixed(1)} s`;
+  const target = sc.soaks.find(s => s.near === (sc.soak === 'near'));
+  const res = { yes: 'Yes', no: 'No', dead: 'No (dead)' }[sc.soakResult] || 'No';
+  $('rSoak').textContent = `${res} · #${target.n}`;
+  $('rSetup').textContent = `Gore Rattle ${name[sc.realSide]} · first wing ${{ W: 'right', E: 'left' }[sc.wing1]}`;
+  $('results').hidden = false;
+  if (inRoom()) {
+    const mine = { t: 'result', name: myName(), cls: sc.cls, hits, died: diedAt, soak: sc.soakResult || 'no', soakN: target.n };
+    send(mine);
+    MP.results.set(MP.myId, mine);
+  }
+  showGroup();
+  updateRoster();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+requestAnimationFrame(frame);
+$('loading').hidden = true;
+
+</script>
+</body>
+</html>
