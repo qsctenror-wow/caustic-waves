@@ -157,7 +157,7 @@
 </script>
 <script>
 // Bump this whenever you publish a change: open games and room members compare it to spot old copies.
-const GAME_VERSION = 'v15';
+const GAME_VERSION = 'v16';
 </script>
 <script>
 // Caustic Waves trainer – fight logic (no rendering). Units: yards and seconds.
@@ -195,7 +195,7 @@ const CW = (() => {
     // egg hunt mode: eggs keep eggEdge yd from the edge, eggGap yd from each other,
     // stay eggStartGap yd south of the starting line, and are picked up within eggPickR yd
     // eggScale: size of the egg model (its mound is 1.5 * eggScale yd across the radius); eggs never overlap: eggMinGap is a hard minimum
-    eggEdge: 4, eggGap: 8, eggMinGap: 6, eggStartGap: 6, eggPickR: 2.4, eggScale: 1.6,
+    eggEdge: 4, eggGap: 4, eggMinGap: 4, eggStartGap: 6, eggPickR: 2.4, eggScale: 1.6,
     // egg hunt gathering circle at the end of the preparation phase: in front of the boss, 10 yd radius
     prepX: 0, prepZ: -A + 12, prepR: 10,
   };
