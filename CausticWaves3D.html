@@ -53,6 +53,7 @@
   .tab{margin:0;padding:7px 18px;font-size:15px;background:transparent;color:#cfe3d6;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}
   .tab.active{background:#1d3a2e;color:#b7ff4a;border-color:#2f5a45}
   .panelButtons{margin-top:6px;border-top:1px solid #2f5a45}
+  input[type=number]{font:inherit;background:#12301f;color:#eef7ee;border:1px solid #3c6b55;border-radius:6px;padding:3px 6px;width:60px}
   input[type=text]{font:inherit;background:#12301f;color:#eef7ee;border:1px solid #3c6b55;border-radius:6px;padding:5px 8px;width:150px}
   button.small{font-size:14px;padding:6px 14px;margin:6px 6px 0 0}
   button.ghost{background:#1d3a2e;color:#eef7ee;border:1px solid #3c6b55}
@@ -92,7 +93,12 @@
   <h2>Variation</h2>
   <div><b>Tentacle:</b> <label><input type="radio" name="vReal" value="rand"> Random</label><label><input type="radio" name="vReal" value="W"> Left</label><label><input type="radio" name="vReal" value="E"> Right</label></div>
   <div style="margin-top:8px"><b>First wing:</b> <label><input type="radio" name="vWing" value="rand"> Random</label><label><input type="radio" name="vWing" value="E"> Left</label><label><input type="radio" name="vWing" value="W"> Right</label></div>
-  <div style="margin-top:8px"><label><input type="checkbox" id="egg"> <b>Egg player</b> (green circle under your feet; touching another egg player's circle is a hit)</label></div>
+  <div style="margin-top:8px"><b>Game mode:</b> <label><input type="radio" name="mode" value="normal"> Normal</label><label><input type="radio" name="mode" value="egg"> Egg hunt</label></div>
+  <div id="eggNormal" style="margin-top:8px"><label><input type="checkbox" id="egg"> <b>Egg player</b> (green circle under your feet; touching another egg player's circle is a hit)</label></div>
+  <div id="eggSetup" style="margin-top:8px" hidden>
+    <div style="font-size:14px;color:#cfe3d6">Ula'tek eggs lie on the platform. After the countdown there is a 10 s preparation phase: walk over an egg to pick it up and get the green circle (one per player; not after a soak took yours). In the last 5 s a 10 yd circle appears in front of the boss; anyone outside it when the phase ends takes a hit. Then the waves start. A wave that hits an egg destroys it and gives everyone a hit.</div>
+    <div style="margin-top:6px"><b>Max eggs:</b> <input type="number" id="maxEggs" min="1" max="20" step="1"> <span id="eggInfo"></span></div>
+  </div>
   <div style="margin-top:8px"><b>Your soak:</b> <label><input type="radio" name="soak" value="near"> Closer to the boss</label><label><input type="radio" name="soak" value="far"> Farther from the boss</label></div>
   <h2>Multiplayer</h2>
   <div><b>Your name:</b> <input type="text" id="mpName" maxlength="16" placeholder="Player"></div>
@@ -138,7 +144,7 @@
   <p id="rSetup" style="text-align:center"></p>
   <div id="groupWrap" hidden>
     <h2>Group</h2>
-    <table id="group"><thead><tr><th>Player</th><th>Class</th><th>Hits</th><th>Died</th><th>Soak</th></tr></thead><tbody></tbody></table>
+    <table id="group"><thead><tr><th>Player</th><th>Class</th><th>Hits</th><th>Died</th><th>Soak</th><th>Egg</th></tr></thead><tbody></tbody></table>
   </div>
   <p id="readyList" style="text-align:center" hidden></p>
   <div style="text-align:center"><button class="readyBtn ghost" hidden>Ready</button> <button id="replayBtn">Replay (Enter)</button></div>
@@ -151,7 +157,7 @@
 </script>
 <script>
 // Bump this whenever you publish a change: open games and room members compare it to spot old copies.
-const GAME_VERSION = 'v3';
+const GAME_VERSION = 'v14';
 </script>
 <script>
 // Caustic Waves trainer – fight logic (no rendering). Units: yards and seconds.
@@ -177,7 +183,7 @@ const CW = (() => {
     rowCount: 7, rowAngle: 14 * Math.PI / 180, rowInner: 8, rowOuter: 40, rowStartZ: -A - 4,
     // tentacles
     tentDist: A + 5,        // real Gore Rattle: 5 yd off the platform edge
-    ghostDist: A + 10,      // ghost tentacles: 5 yd further out
+    ghostDist: A + 10,      // ghost tentacles: 5 yd further out than the real one
     // the platform, as seen from the tentacle, is cut into 6 equal angular slices;
     // each slice's centre line is one spawn spot, and its wave flies radially out along it
     spotCount: 7,
@@ -186,6 +192,11 @@ const CW = (() => {
     spotDist: 3.5,
     // start
     startX: 0, startZ: -A + 5,
+    // egg hunt mode: eggs keep eggEdge yd from the edge, eggGap yd from each other,
+    // stay eggStartGap yd south of the starting line, and are picked up within eggPickR yd
+    eggEdge: 4, eggGap: 6, eggStartGap: 6, eggPickR: 1.5,
+    // egg hunt gathering circle at the end of the preparation phase: in front of the boss, 10 yd radius
+    prepX: 0, prepZ: -A + 12, prepR: 10,
   };
 
   // timeline (seconds after pressing Start)
@@ -203,6 +214,10 @@ const CW = (() => {
     soak2Hit: 25,        // soak 2 hits this long after the first wave
     wing2: 16, row2: 18,
     positionDelay: 3,    // extra time after the countdown to get into position; shifts every fight event below
+    prep: 10,            // egg hunt: preparation phase after the countdown (pick up eggs); the fight starts after it
+    prepShow: 5,         // the gathering circle shows this long before the end of the preparation phase
+    prepToWaves: 6,      // the first waves (row1) start this long after the gathering circle resolves
+    gatherBuff: 0.6, gatherBuffDur: 8,   // standing in the gathering circle when it resolves: +60% movement speed for 8 s
   };
   // apply the positioning delay to every fight event (soak timings follow row1 automatically)
   for (const k of ['move', 'wing1', 'row1', 'wing2', 'row2']) T[k] += T.positionDelay;
@@ -220,12 +235,25 @@ const CW = (() => {
     W: [['S', 'SE'], ['E', 'SW'], ['N', 'NE']],
   };
 
-  function inside(x, z) {
+  function inside(x, z, margin = 0) {
     for (let k = 0; k < 8; k++) {
       const a = k * Math.PI / 4;
-      if (x * Math.cos(a) + z * Math.sin(a) > A) return false;
+      if (x * Math.cos(a) + z * Math.sin(a) > A - margin) return false;
     }
     return true;
+  }
+
+  // n random egg spots for a run (same seed = same spots for everyone in the room)
+  function eggSpots(seed, n) {
+    const r = rng((seed ^ 0x5EED5EED) >>> 0), out = [];
+    for (let tries = 0; out.length < n && tries < 20000; tries++) {
+      const gap = tries < 5000 ? C.eggGap : 2;   // relax the spacing if the platform gets crowded
+      const x = (r() * 2 - 1) * A, z = (r() * 2 - 1) * A;
+      if (!inside(x, z, C.eggEdge) || z < C.startZ + C.eggStartGap) continue;
+      if (out.some(([a, b]) => Math.hypot(a - x, b - z) < gap)) continue;
+      out.push([x, z]);
+    }
+    return out;
   }
 
   function rng(seed) {
@@ -264,7 +292,21 @@ const CW = (() => {
       return [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
     });
     const spots = dirs.map(r => [base[0] + r[0] * C.spotDist, base[1] + r[1] * C.spotDist]);
-    return { key, base, dir: d, dirs, spots };
+    // orb spots: on a semicircle around the tentacle. The radius is the nearest point where a spot's line
+    // enters the platform (the middle of the edge), so the waves sweep the platform from the very edge:
+    // no safe strip in front of the tentacle. The outer orbs hang just off the platform.
+    const entry = dirs.map(r => {
+      let s = 0;
+      for (let k = 0; k < 8; k++) {
+        const nx = Math.cos(k * Math.PI / 4), nz = Math.sin(k * Math.PI / 4);
+        const nd = nx * r[0] + nz * r[1];
+        if (nd < 0) s = Math.max(s, (nx * base[0] + nz * base[1] - A) / -nd);
+      }
+      return s;
+    });
+    const orbR = Math.min(...entry);
+    const orbSpots = dirs.map(r => [base[0] + r[0] * orbR, base[1] + r[1] * orbR]);
+    return { key, base, dir: d, dirs, spots, orbSpots, orbR };
   }
 
   function bossRow(side, t0, idPrefix) {
@@ -298,8 +340,9 @@ const CW = (() => {
     const orbs = [];
     T.realVolleys.forEach((tv, v) => {
       const picks = pick3(r);
-      orbs.push({ t0: tv - T.orbsLead, t1: tv, spots: picks.map(i => real.spots[i]) });
-      picks.forEach(i => waves.push({ id: `v${v}-real-${i}`, src: 'real', t0: tv, x0: real.spots[i][0], z0: real.spots[i][1], dx: real.dirs[i][0], dz: real.dirs[i][1] }));
+      // the orbs hang over the platform; the waves come out of the orb points
+      orbs.push({ t0: tv - T.orbsLead, t1: tv, spots: picks.map(i => real.orbSpots[i]) });
+      picks.forEach(i => waves.push({ id: `v${v}-real-${i}`, src: 'real', t0: tv, x0: real.orbSpots[i][0], z0: real.orbSpots[i][1], dx: real.dirs[i][0], dz: real.dirs[i][1] }));
     });
     T.ghostVolleys.forEach((tv, v) => {
       ghostPairs[v].forEach(g => {
@@ -314,9 +357,17 @@ const CW = (() => {
       { n: sx < 0 ? 2 : 1, near: false, x: sx * C.soakX, z: C.soakZ, r: C.soakR },
     ];
     for (const s of soaks) { s.t1 = T.row1 + (s.n === 1 ? T.soak1Hit : T.soak2Hit); s.t0 = s.t1 - T.soakCast; }
+    // egg hunt: a preparation phase pushes the whole fight back; it ends with the gathering circle
+    let prep = null;
+    if (opts.prep) {
+      const d = T.countdown + T.prep + T.prepToWaves - T.row1;   // shift so the first waves come prepToWaves after the gather point
+      for (const o of [...waves, ...orbs, ...wings, ...soaks]) { o.t0 += d; if (o.t1 != null) o.t1 += d; }
+      for (const g of ghostPairs.flat()) { g.show += d; g.hide += d; }
+      prep = { x: C.prepX, z: C.prepZ, r: C.prepR, t1: T.countdown + T.prep, t0: T.countdown + T.prep - T.prepShow };
+    }
     const last = Math.max(...waves.map(w => w.t0));
     const end = Math.max(last + C.maxTravel / C.waveSpeed, ...soaks.map(s => s.t1 + 1.5));
-    return { seed, realSide, wing1, wing2, real, ghosts: ghostPairs.flat(), waves, orbs, wings, soaks, end };
+    return { seed, realSide, wing1, wing2, real, ghosts: ghostPairs.flat(), waves, orbs, wings, soaks, prep, end };
   }
 
   function wavePos(w, t) {
@@ -343,7 +394,7 @@ const CW = (() => {
     return Math.abs(along - curve) < half + C.playerR;
   }
 
-  return { SIDE, A, RV, C, T, DIRS, GHOSTS, inside, build, wavePos, waveAlive, crescentAt, hit, tentacle };
+  return { SIDE, A, RV, C, T, DIRS, GHOSTS, inside, build, wavePos, waveAlive, crescentAt, hit, tentacle, eggSpots };
 })();
 window.CW = CW;
 
@@ -359,7 +410,7 @@ const CW = window.CW;
 const $ = id => document.getElementById(id);
 
 /* ------------------------------------------------------------ settings */
-const settings = { adMode: 'turn', sens: 0.004, cls: 'none', camDist: 14, camFollow: true, vReal: 'rand', vWing: 'rand', soak: 'near', name: '', egg: true };
+const settings = { adMode: 'turn', sens: 0.004, cls: 'none', camDist: 14, camFollow: true, vReal: 'rand', vWing: 'rand', soak: 'near', name: '', egg: true, mode: 'normal', maxEggs: 8 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('cw3d') || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('cw3d', JSON.stringify(settings)); } catch (e) {} };
 $('adTurn').checked = settings.adMode === 'turn';
@@ -382,6 +433,15 @@ $('camDist').addEventListener('input', () => {
 });
 $('egg').checked = settings.egg;
 $('egg').addEventListener('change', () => { settings.egg = $('egg').checked; saveSettings(); });
+// game mode and max eggs: in a room only the host's values count (sent with the roster)
+for (const el of document.querySelectorAll('input[name=mode]')) {
+  el.addEventListener('change', () => { settings.mode = el.value; saveSettings(); pushRoster(); updateRoster(); });
+}
+$('maxEggs').addEventListener('change', () => {
+  settings.maxEggs = Math.max(1, Math.min(20, Math.round(+$('maxEggs').value) || 8));
+  $('maxEggs').value = settings.maxEggs; saveSettings();
+  pushRoster(); updateRoster();
+});
 $('camFollow').checked = settings.camFollow;
 $('camFollow').addEventListener('change', () => { settings.camFollow = $('camFollow').checked; saveSettings(); });
 for (const name of ['cls', 'vReal', 'vWing', 'soak']) {
@@ -725,7 +785,84 @@ function placeSoaks(sc) {
     g.visible = false;
   });
 }
-function hideSoaks() { for (const g of soakMeshes) g.visible = false; }
+function hideSoaks() { for (const g of soakMeshes) g.visible = false; prepMesh.visible = false; }
+
+// egg hunt: the gathering circle in front of the boss at the end of the preparation phase
+const prepMesh = new THREE.Group();
+{
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64),
+    new THREE.MeshBasicMaterial({ color: 0x5ad8ff, transparent: true, opacity: 0.3, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 64),
+    new THREE.MeshBasicMaterial({ color: 0x5ad8ff, transparent: true, opacity: 0.95, depthWrite: false }));
+  for (const m of [disc, ring]) { m.rotation.x = -Math.PI / 2; prepMesh.add(m); }
+  prepMesh.userData.disc = disc;
+  const l = label('GATHER', '#8fe6ff'); l.scale.set(6, 1.1, 1); l.position.set(0, 2.5, 0); prepMesh.add(l);
+  prepMesh.visible = false; scene.add(prepMesh);
+}
+function placePrep(sc) {
+  prepMesh.visible = false;
+  if (!sc.prep) return;
+  prepMesh.position.set(sc.prep.x, 0.045, sc.prep.z);
+  prepMesh.scale.set(sc.prep.r, 1, sc.prep.r);
+  prepMesh.children[2].scale.set(6 / sc.prep.r, 1.1, 1);   // keep the label its normal size
+}
+
+/* ------------------------------------------------------------ Ula'tek eggs (egg hunt mode) */
+// dark olive, slightly pointed, veined eggs with glowing lime spots, on a mossy mound
+const eggSpotList = Array.from({ length: 26 }, () => [Math.random(), 0.12 + Math.random() * 0.8, 6 + Math.random() * 12]);
+const eggTex = canvasTex(256, 256, (g, w, h) => {
+  const lg = g.createLinearGradient(0, 0, 0, h);
+  lg.addColorStop(0, '#2c3814'); lg.addColorStop(0.5, '#46561f'); lg.addColorStop(1, '#2a3412');
+  g.fillStyle = lg; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(25,32,8,0.6)'; g.lineWidth = 1.2;   // scales
+  for (let y = 0; y < h; y += 9) for (let x = (y / 9) % 2 ? 0 : 6; x < w; x += 12) { g.beginPath(); g.arc(x, y, 6, 0, Math.PI); g.stroke(); }
+  g.strokeStyle = 'rgba(15,20,4,0.75)'; g.lineWidth = 2.2;  // veins
+  for (let i = 0; i < 14; i++) {
+    let x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y);
+    for (let s = 0; s < 6; s++) { x += (Math.random() - 0.5) * 40; y += 10 + Math.random() * 20; g.lineTo(x, y); }
+    g.stroke();
+  }
+  for (const [u, v, r] of eggSpotList) { g.fillStyle = '#b6ff4a'; g.beginPath(); g.ellipse(u * w, v * h, r, r * 0.8, 0, 0, Math.PI * 2); g.fill(); }
+});
+const eggGlowTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  for (const [u, v, r] of eggSpotList) {
+    const grd = g.createRadialGradient(u * w, v * h, 0, u * w, v * h, r * 1.6);
+    grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.55, '#c0c0c0'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(u * w, v * h, r * 1.6, 0, Math.PI * 2); g.fill();
+  }
+});
+const eggMat = new THREE.MeshStandardMaterial({ map: eggTex, emissiveMap: eggGlowTex, emissive: 0x9dff3a, emissiveIntensity: 1.2, roughness: 0.55 });
+const moundMat = new THREE.MeshStandardMaterial({ color: 0x3d6b1c, roughness: 1, emissive: 0x0f2205 });
+const eggGlowMat = new THREE.MeshBasicMaterial({ color: 0x9dff3a, transparent: true, opacity: 0.18, depthWrite: false });
+function eggGeo(h) {   // lathe profile: round bottom, narrower pointed top
+  const pts = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI, y = (h / 2) * (1 - Math.cos(a));
+    pts.push(new THREE.Vector2(Math.max(0.001, h * 0.36 * Math.sin(a) * (1 - 0.32 * (y / h))), y));
+  }
+  return new THREE.LatheGeometry(pts, 24);
+}
+const bigEggGeo = eggGeo(1.7), smallEggGeo = eggGeo(1.05);
+const moundGeo = new THREE.SphereGeometry(1.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+const eggGlowGeo = new THREE.CircleGeometry(C.eggPickR, 40);
+function eggMesh() {
+  const g = new THREE.Group();
+  const mound = new THREE.Mesh(moundGeo, moundMat); mound.scale.y = 0.3; g.add(mound);
+  const big = new THREE.Mesh(bigEggGeo, eggMat); big.position.set(-0.2, 0.2, 0); big.rotation.z = 0.08; g.add(big);
+  const small = new THREE.Mesh(smallEggGeo, eggMat); small.position.set(0.65, 0.15, 0.4); small.rotation.set(0.15, 0.6, -0.22); g.add(small);
+  const glow = new THREE.Mesh(eggGlowGeo, eggGlowMat); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; g.add(glow);
+  return g;
+}
+const eggMeshes = [];
+function clearEggs() { for (const m of eggMeshes) scene.remove(m); eggMeshes.length = 0; }
+function placeEggs(sc) {
+  clearEggs();
+  for (const e of sc.eggs) {
+    const m = eggMesh(); m.position.set(e.x, 0, e.z); m.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(m); eggMeshes.push(m);
+  }
+}
 
 /* ------------------------------------------------------------ crescents */
 function crescentGeo() {
@@ -758,8 +895,11 @@ const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshB
 shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; scene.add(shadow);
 // green circle around the character's feet (1.5 yd radius, 3 yd across)
 const FEET_R = 1.5;
-let soakedEgg = false;                              // set when a soak hits you; removes your egg circle until the next run
-const eggNow = () => !!settings.egg && !soakedEgg;
+let soakedEgg = false;                              // set when a soak hits your circle; removes it until the next run
+let myEgg = '';                                     // egg hunt: '' = no circle, 'pick' = picked up an egg
+const eggMode = () => (state === 'idle' ? cfgNow().mode === 'egg' : !!(sc && sc.mode === 'egg'));
+// do I have a green circle right now? Normal mode: the Egg player setting; egg hunt: given or picked up
+const eggNow = () => !soakedEgg && (eggMode() ? !!myEgg : !!settings.egg);
 const feetRing = new THREE.Mesh(new THREE.RingGeometry(FEET_R - 0.1, FEET_R, 64),
   new THREE.MeshBasicMaterial({ color: 0x4dff4d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
 feetRing.rotation.x = -Math.PI / 2; scene.add(feetRing);
@@ -814,12 +954,20 @@ function resetPlayer() {
 function start() {
   if (inRoom() && !MP.isHost) return;
   const seed = (Math.random() * 2 ** 32) >>> 0, opts = { real: settings.vReal, wing: settings.vWing };
-  if (inRoom()) send({ t: 'start', seed, opts });
-  startRun(seed, opts);
+  const egg = settings.mode === 'egg' ? { on: true, ...eggPlan() } : null;
+  if (inRoom()) send({ t: 'start', seed, opts, egg });
+  startRun(seed, opts, egg);
 }
-function startRun(seed, opts) {
-  sc = CW.build(seed, opts);
+function startRun(seed, opts, egg) {
+  const eggOn = !!(egg && egg.on);
+  sc = CW.build(seed, { ...opts, prep: eggOn });   // egg hunt adds the preparation phase
   sc.cls = settings.cls;
+  // egg hunt: the eggs, who has a circle (the host decides pick-ups from this), destroyed count
+  sc.mode = eggOn ? 'egg' : 'normal';
+  sc.eggs = eggOn ? CW.eggSpots(seed, Math.max(0, Math.min(20, +egg.n || 0))).map(([x, z]) => ({ x, z, st: 'up' })) : [];
+  sc.eggOwners = new Set(); sc.eggsLost = 0; sc.prepResult = '';
+  myEgg = '';
+  pickSent.clear(); placeEggs(sc); placePrep(sc);
   MP.results.clear(); clearRemoteCircles();
   for (const r of remotes.values()) r.touching = false;
   soakedEgg = false;
@@ -845,6 +993,9 @@ const SP = {
   dashCD: 45, dashDur: 5, dashBonus: 2.0, dashTick: 0.5, dashStep: 0.2,
 };
 // current Tiger Dash speed multiplier at fight time t (1 = no bonus)
+// gather circle speed buff (egg hunt); like in WoW, speed buffs don't stack: the strongest one counts
+const gatherLeft = t => (sc && sc.speedUntil ? Math.max(0, sc.speedUntil - t) : 0);
+const speedMult = t => Math.max(dashMult(t), gatherLeft(t) > 0 ? 1 + T.gatherBuff : 1);
 function dashMult(t) {
   const left = buffLeft('dash', t);
   if (left <= 0) return 1;
@@ -989,7 +1140,7 @@ function pauseLocal() {
 function backToStart() {
   // from the results screen: back to a clean start window
   state = 'idle';
-  clearCrescents(); clearTentacles(); hideSoaks(); orbs.forEach(o => (o.visible = false));
+  clearCrescents(); clearTentacles(); hideSoaks(); clearEggs(); orbs.forEach(o => (o.visible = false));
   for (const s of ['W', 'E']) { wings[s].lift = 0; wings[s].pivot.rotation.z = wings[s].sx * -0.35; wings[s].mat.emissive.setRGB(0, 0, 0); }
   resetPlayer(); resetSpells(); autorun = false; hits = 0;
   $('results').hidden = true; $('startPanel').hidden = false;
@@ -1023,7 +1174,17 @@ function resetSpells() {
    and the host relays each player's messages to the others (star topology).
    The fight itself is deterministic from the seed, so only positions, spell effects,
    start/pause/resume and results are sent. */
-const MP = { peer: null, isHost: false, code: '', myId: '', conns: new Map(), hostConn: null, roster: [], results: new Map() };
+const MP = { peer: null, isHost: false, code: '', myId: '', conns: new Map(), hostConn: null, roster: [], results: new Map(), cfg: null };
+// the host sends the roster (with everyone's ready state) and the room's game mode
+function pushRoster() { if (MP.isHost && MP.myId) broadcast({ t: 'roster', players: MP.roster, cfg: roomCfg() }); }
+const roomCfg = () => ({ mode: settings.mode, maxEggs: settings.maxEggs });
+const cfgNow = () => (inRoom() && !MP.isHost && MP.cfg ? MP.cfg : roomCfg());
+const selfId = () => MP.myId || 'me';
+// egg hunt: eggs on the floor = number of players, at most Max eggs
+function eggPlan() {
+  const cfg = cfgNow(), room = inRoom();
+  return { n: Math.min(room ? Math.max(1, MP.roster.length) : 1, Math.max(1, Math.min(20, +cfg.maxEggs || 8))) };
+}
 const ROOM_PREFIX = 'cw-ulatek-trainer-';
 const inRoom = () => !!MP.peer && (MP.isHost ? !!MP.myId : !!(MP.hostConn && MP.hostConn.open));
 const myName = () => ($('mpName').value.trim() || 'Player').slice(0, 16);
@@ -1054,7 +1215,7 @@ async function hostRoom() {
   const code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
   const peer = new Peer(ROOM_PREFIX + code);
   Object.assign(MP, { peer, isHost: true, code });
-  peer.on('open', id => { MP.myId = id; MP.roster = [{ id, name: myName() }]; updateRoster(); });
+  peer.on('open', id => { MP.myId = id; MP.roster = [{ id, name: myName(), ready: false }]; updateRoster(); });
   peer.on('connection', conn => {
     conn.on('open', () => MP.conns.set(conn.peer, conn));
     conn.on('data', d => hostReceive(conn, d));
@@ -1097,7 +1258,7 @@ async function joinRoom() {
 }
 function leaveRoom(keepStatus) {
   const p = MP.peer;
-  Object.assign(MP, { peer: null, isHost: false, code: '', myId: '', hostConn: null, roster: [] });
+  Object.assign(MP, { peer: null, isHost: false, code: '', myId: '', hostConn: null, roster: [], cfg: null });
   MP.conns.clear(); MP.results.clear();
   if (p) { try { p.destroy(); } catch (e) {} }
   for (const id of [...remotes.keys()]) removeRemote(id);
@@ -1109,7 +1270,7 @@ function dropPeer(id) {
   MP.conns.delete(id);
   MP.roster = MP.roster.filter(p => p.id !== id);
   removeRemote(id);
-  broadcast({ t: 'roster', players: MP.roster });
+  pushRoster();
   updateRoster();
 }
 
@@ -1127,21 +1288,25 @@ function hostReceive(conn, d) {
   if (d.t === 'hello') {
     if (!MP.roster.some(p => p.id === conn.peer)) MP.roster.push({ id: conn.peer, name: String(d.name || 'Player').slice(0, 16), ready: false, version: String(d.version || '?') });
     if (d.version !== GAME_VERSION) conn.send({ t: 'version', host: GAME_VERSION });   // tell an out-of-date player
-    broadcast({ t: 'roster', players: MP.roster }); updateRoster();
+    pushRoster(); updateRoster();
     return;
   }
   if (d.t === 'ready') {   // the host keeps everyone's ready state in the roster
     const p = MP.roster.find(q => q.id === conn.peer);
-    if (p) { p.ready = !!d.v; broadcast({ t: 'roster', players: MP.roster }); updateRoster(); }
+    if (p) { p.ready = !!d.v; pushRoster(); updateRoster(); }
     return;
   }
-  if (d.t === 'start' || d.t === 'roster') return;   // only the host starts runs and owns the roster
+  if (d.t === 'pick') {   // a player asks for an egg: the host decides who gets it
+    if (sc && d.run === sc.seed) grantEgg(+d.i, conn.peer);
+    return;
+  }
+  if (d.t === 'start' || d.t === 'roster' || d.t === 'egg') return;   // only the host starts runs, owns the roster and the eggs
   handle(d);
   broadcast(d, conn.peer);
 }
 function clientReceive(d) {
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'roster') { MP.roster = d.players || []; updateRoster(); return; }
+  if (d.t === 'roster') { MP.roster = d.players || []; MP.cfg = d.cfg || null; updateRoster(); return; }
   if (d.t === 'version') {
     $('updateBar').textContent = `Your game (${GAME_VERSION}) differs from the host's (${d.host}). Click to reload for the latest version.`;
     $('updateBar').hidden = false; return;
@@ -1151,7 +1316,8 @@ function clientReceive(d) {
 function handle(d) {
   if (d.from === MP.myId) return;
   switch (d.t) {
-    case 'start': startRun(d.seed >>> 0, d.opts || {}); break;
+    case 'start': startRun(d.seed >>> 0, d.opts || {}, d.egg || null); break;
+    case 'egg': if (sc && d.run === sc.seed) applyEgg(d); break;
     case 'pause': pauseLocal(); break;
     case 'resume': resumeLocal(); break;
     case 'pos': remotePos(d); break;
@@ -1182,13 +1348,61 @@ function updateRoster() {
   const cnt = room && total > 1 ? ` (${readyN}/${total} ready)` : '';
   if (wait) { $('startBtn').textContent = 'Waiting for the host…'; $('replayBtn').textContent = 'Waiting for the host…'; }
   else { $('startBtn').textContent = (state === 'paused' ? 'New run' : 'Start') + cnt; $('replayBtn').textContent = 'Replay (Enter)' + cnt; }
+  updateEggUI();
+}
+
+/* --- egg hunt: menu */
+function updateEggUI() {
+  const cfg = cfgNow(), egg = cfg.mode === 'egg', ctl = !inRoom() || MP.isHost;
+  for (const el of document.querySelectorAll('input[name=mode]')) { el.checked = el.value === cfg.mode; el.disabled = !ctl; }
+  $('eggNormal').hidden = egg; $('eggSetup').hidden = !egg;
+  $('maxEggs').disabled = !ctl;
+  if (document.activeElement !== $('maxEggs')) $('maxEggs').value = cfg.maxEggs;
+  const plan = eggPlan();
+  $('eggInfo').textContent = `· ${plan.n} egg${plan.n === 1 ? '' : 's'} will spawn` + (ctl ? '' : ' (the host sets this)');
+}
+
+/* --- egg hunt: picking up and destroying eggs. The host (or a solo player) decides; everyone applies its decisions. */
+const pickSent = new Map();   // egg index -> when I last asked the host for it
+const eggAuthority = () => !inRoom() || MP.isHost;
+function requestPick(i) {
+  if (eggAuthority()) { grantEgg(i, selfId()); return; }
+  const now = performance.now();
+  if (now - (pickSent.get(i) || 0) < 800) return;
+  pickSent.set(i, now);
+  send({ t: 'pick', i, run: sc.seed });
+}
+function grantEgg(i, id) {
+  const e = sc && sc.mode === 'egg' && sc.eggs[i];
+  if (!e || e.st !== 'up' || sc.eggOwners.has(id)) return;   // gone already, or that player had a circle
+  eggEvent({ kind: 'pick', i, by: id });
+}
+function eggEvent(ev) {
+  applyEgg(ev);
+  if (inRoom()) broadcast({ t: 'egg', ...ev, run: sc.seed, from: MP.myId });
+}
+function applyEgg(ev) {
+  if (!sc || sc.mode !== 'egg') return;
+  const i = +ev.i, e = sc.eggs[i];
+  if (!e || e.st !== 'up') return;
+  if (eggMeshes[i]) eggMeshes[i].visible = false;
+  if (ev.kind === 'pick') {
+    e.st = 'taken'; e.by = String(ev.by); sc.eggOwners.add(e.by);
+    if (e.by === selfId()) myEgg = 'pick';
+    puff(e.x, -0.5, e.z, 0x9dff3a);
+  } else if (ev.kind === 'boom') {
+    e.st = 'boom'; sc.eggsLost++;
+    puff(e.x, -1, e.z, 0x9dff3a, 3);
+    hits++; flash = 1;   // everyone takes a hit, immune or not
+    announce('An egg was destroyed! Everyone +1 hit');
+  }
 }
 function toggleReady() {
   if (!inRoom()) return;
   const me_ = MP.roster.find(p => p.id === MP.myId);
   const v = !(me_ && me_.ready);
   if (me_) me_.ready = v;   // show it right away; the host's roster confirms it
-  if (MP.isHost) broadcast({ t: 'roster', players: MP.roster });
+  if (MP.isHost) pushRoster();
   else send({ t: 'ready', v });
   updateRoster();
 }
@@ -1196,7 +1410,7 @@ for (const b of document.querySelectorAll('.readyBtn')) b.addEventListener('clic
 // a new run makes everyone not-ready again
 function clearReady() {
   for (const p of MP.roster) p.ready = false;
-  if (MP.isHost && inRoom()) broadcast({ t: 'roster', players: MP.roster });
+  if (MP.isHost && inRoom()) pushRoster();
   updateRoster();
 }
 $('hostBtn').addEventListener('click', hostRoom);
@@ -1308,7 +1522,13 @@ function shout(name) {
   $('shout').textContent = tpl.includes('XY') ? tpl.split('XY').join(name) : `${name} ${tpl}`;
   $('shout').style.opacity = 1; shoutUntil = performance.now() + 2000;
 }
-const immune = () => fightTime() < T.countdown + T.immunity;
+// callouts that always show, even with hit messages turned off
+function announce(text) {
+  $('shout').textContent = text;
+  $('shout').style.opacity = 1; shoutUntil = performance.now() + 2500;
+}
+// no immunity in egg hunt (the preparation phase replaces it)
+const immune = () => !(sc && sc.mode === 'egg') && fightTime() < T.countdown + T.immunity;
 function onHit() {
   if (immune()) return;
   hits++; flash = 1;
@@ -1326,9 +1546,10 @@ function showGroup() {
   if (wrap.hidden) return;
   const rows = MP.roster.map(p => {
     const r = MP.results.get(p.id);
-    if (!r) return `<tr><td>${esc(p.name)}</td><td colspan="4" style="color:#8fb39f">still playing…</td></tr>`;
+    if (!r) return `<tr><td>${esc(p.name)}</td><td colspan="5" style="color:#8fb39f">still playing…</td></tr>`;
     return `<tr><td>${esc(p.name)}${p.id === MP.myId ? ' (you)' : ''}</td><td>${esc(clsText[r.cls] || '–')}</td><td>${+r.hits || 0}</td>` +
-      `<td>${r.died == null ? 'No' : 'Yes, ' + (+r.died).toFixed(1) + ' s'}</td><td>${esc(soakText[r.soak] || 'No')} · #${+r.soakN || '?'}</td></tr>`;
+      `<td>${r.died == null ? 'No' : 'Yes, ' + (+r.died).toFixed(1) + ' s'}</td><td>${esc(soakText[r.soak] || 'No')} · #${+r.soakN || '?'}</td>` +
+      `<td>${esc(r.egg || '–')}</td></tr>`;
   });
   $('group').querySelector('tbody').innerHTML = rows.join('');
 }
@@ -1375,7 +1596,7 @@ function frame(now) {
       const rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
       let vx = fwd * fx + str * rx, vz = fwd * fz + str * rz;
       const len = Math.hypot(vx, vz);
-      const speed = (fwd < 0 ? C.backSpeed : C.runSpeed) * dashMult(t);
+      const speed = (fwd < 0 ? C.backSpeed : C.runSpeed) * speedMult(t);
       if (len > 0) { vx = vx / len * speed; vz = vz / len * speed; }
       me.vx = vx; me.vz = vz;
       if (k('Space')) me.vy = C.jumpV;
@@ -1418,12 +1639,29 @@ function frame(now) {
         s.done = true;
         puff(s.x, -1, s.z, 0xffffff, s.r);
         // caught by a soak: your egg circle is gone for the rest of the run
-        if (!me.dead && Math.hypot(me.x - s.x, me.z - s.z) <= s.r + C.playerR) soakedEgg = true;
+        if (!me.dead && eggNow() && Math.hypot(me.x - s.x, me.z - s.z) <= s.r + C.playerR) soakedEgg = true;
         if (s.near === (sc.soak === 'near')) {
           sc.soakResult = me.dead ? 'dead' : Math.hypot(me.x - s.x, me.z - s.z) <= s.r + C.playerR ? 'yes' : 'no';
         }
       }
     });
+    // egg hunt: the gathering circle; anyone outside it when the preparation phase ends takes a hit
+    if (sc.prep) {
+      const pc = sc.prep;
+      prepMesh.visible = t >= pc.t0 && t < pc.t1;
+      if (prepMesh.visible) prepMesh.userData.disc.material.opacity = 0.25 + (pc.t1 - t < 2 ? 0.2 * (0.5 + 0.5 * Math.sin(now / 70)) : 0);
+      if (t >= pc.t1 && !pc.done) {
+        pc.done = true;
+        puff(pc.x, -1, pc.z, 0x5ad8ff, pc.r);
+        if (me.dead) sc.prepResult = 'dead';
+        else if (Math.hypot(me.x - pc.x, me.z - pc.z) <= pc.r + C.playerR) {
+          sc.prepResult = 'yes';
+          sc.speedUntil = pc.t1 + T.gatherBuffDur;   // standing in the circle: +60% movement speed for 8 s
+          mpPuff(me.x, me.y, me.z, 0x5ad8ff);
+        }
+        else { sc.prepResult = 'no'; onHit(); }
+      }
+    }
     const ob = sc.orbs.find(o => t >= o.t0 && t < o.t1);
     orbs.forEach((o, i) => {
       o.visible = !!ob;
@@ -1438,6 +1676,15 @@ function frame(now) {
       const p = CW.wavePos(w, t);
       m.position.set(p.x, -0.2, p.z);
       if (!me.dead && !hitSet.has(w.id) && CW.hit(w, t, me.x, me.z)) { hitSet.add(w.id); onHit(); }
+    }
+    // egg hunt: a wave that reaches an egg destroys it (the host decides); walking over one picks it up
+    if (sc.mode === 'egg') {
+      sc.eggs.forEach((e, i) => {
+        if (e.st !== 'up') return;
+        if (eggAuthority() && sc.waves.some(w => CW.hit(w, t, e.x, e.z))) { eggEvent({ kind: 'boom', i }); return; }
+        if (t >= T.countdown && !me.dead && !myEgg && !soakedEgg && Math.hypot(me.x - e.x, me.z - e.z) <= C.eggPickR) requestPick(i);
+      });
+      eggMat.emissiveIntensity = 1 + 0.45 * Math.sin(now / 280);
     }
     // two players' feet circles touching (closer than 3 yd) counts as a hit (once per contact)
     // only egg players have a circle, so only two egg players can hit each other
@@ -1479,6 +1726,7 @@ function hud(t) {
   let msg = '';
   if (state === 'running') {
     if (t < T.countdown) msg = String(Math.ceil(T.countdown - t));
+    else if (sc.prep) { if (t < sc.prep.t1) msg = String(Math.ceil(sc.prep.t1 - t)); }   // egg hunt: 10 → 1 until the gathering circle resolves
     else if (t < T.countdown + 1) msg = 'Move!';
     else if (t < T.countdown + T.immunity) msg = `Immune ${(T.countdown + T.immunity - t).toFixed(1)} s`;
     if (me.dead) msg = 'You died in the venom';
@@ -1497,16 +1745,23 @@ function hud(t) {
       const left = mySoak.t1 - t;
       top += ` &nbsp;·&nbsp; Soak: <b>${mySoak.n}</b>` + (state !== 'results' && left > 0 ? ` in ${left.toFixed(1)} s` : '');
     }
+    if (sc.mode === 'egg') {
+      top += ` &nbsp;·&nbsp; Eggs left: <b>${sc.eggs.filter(e => e.st === 'up').length}</b>`;
+      if (sc.prep && state !== 'results' && t >= T.countdown && t < sc.prep.t1) top += ` &nbsp;·&nbsp; Preparation: <b>${(sc.prep.t1 - t).toFixed(1)} s</b>`;
+      if (state !== 'results' && gatherLeft(t) > 0) top += ` &nbsp;·&nbsp; Speed <b>+${Math.round(T.gatherBuff * 100)}%</b> ${gatherLeft(t).toFixed(1)} s`;
+    }
   }
   if ($('top').innerHTML !== top) $('top').innerHTML = top;
 
-  // Spectral Coils cast bar (latest active cast)
-  const casting = sc && (state === 'running' || state === 'paused') ? sc.soaks.filter(s => t >= s.t0 && t < s.t1).pop() : null;
+  // cast bar: Spectral Coils (latest active cast), or the egg hunt gathering circle
+  const live_ = sc && (state === 'running' || state === 'paused');
+  const prepCast = live_ && sc.prep && t >= sc.prep.t0 && t < sc.prep.t1 ? sc.prep : null;
+  const casting = prepCast || (live_ ? sc.soaks.filter(s => t >= s.t0 && t < s.t1).pop() : null);
   $('cast').hidden = !casting;
   if (casting) {
     const p = (t - casting.t0) / (casting.t1 - casting.t0);
     $('cast').querySelector('.fill').style.width = (p * 100).toFixed(1) + '%';
-    $('cast').querySelector('.nm').textContent = `Spectral Coils (${casting.n})`;
+    $('cast').querySelector('.nm').textContent = casting === prepCast ? 'Gather in the circle' : `Spectral Coils (${casting.n})`;
     $('cast').querySelector('.tm').textContent = (casting.t1 - t).toFixed(1);
   }
   $('center').textContent = msg;
@@ -1515,6 +1770,10 @@ function hud(t) {
   updateBar(t);
 }
 
+function eggResult() {
+  const base = myEgg ? 'Picked up' : 'None';
+  return myEgg && soakedEgg ? base + ', lost to a soak' : base;
+}
 function finish() {
   state = 'results';
   clearCrescents(); orbs.forEach(o => (o.visible = false));
@@ -1525,10 +1784,12 @@ function finish() {
   const target = sc.soaks.find(s => s.near === (sc.soak === 'near'));
   const res = { yes: 'Yes', no: 'No', dead: 'No (dead)' }[sc.soakResult] || 'No';
   $('rSoak').textContent = `${res} · #${target.n}`;
-  $('rSetup').textContent = `Gore Rattle ${name[sc.realSide]} · first wing ${{ W: 'right', E: 'left' }[sc.wing1]}`;
+  $('rSetup').textContent = `Gore Rattle ${name[sc.realSide]} · first wing ${{ W: 'right', E: 'left' }[sc.wing1]}` +
+    (sc.mode === 'egg' ? ` · Egg hunt: ${sc.eggsLost} of ${sc.eggs.length} egg${sc.eggs.length === 1 ? '' : 's'} destroyed by waves · your egg: ${eggResult()} · in the gathering circle: ${{ yes: 'Yes', no: 'No', dead: 'No (dead)' }[sc.prepResult] || 'No'}` : '');
   $('results').hidden = false;
   if (inRoom()) {
-    const mine = { t: 'result', name: myName(), cls: sc.cls, hits, died: diedAt, soak: sc.soakResult || 'no', soakN: target.n };
+    const mine = { t: 'result', name: myName(), cls: sc.cls, hits, died: diedAt, soak: sc.soakResult || 'no', soakN: target.n,
+      egg: sc.mode === 'egg' ? eggResult() : '' };
     send(mine);
     MP.results.set(MP.myId, mine);
   }
@@ -1537,6 +1798,7 @@ function finish() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
+updateEggUI();
 requestAnimationFrame(frame);
 $('loading').hidden = true;
 
